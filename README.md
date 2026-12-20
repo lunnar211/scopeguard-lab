@@ -14,6 +14,14 @@ Golden rule: own systems, written permission, official bug bounty scope, or CTF 
 - Built-in Nuclei templates: exposed .env, exposed .git config, missing security headers
 
 ## Backend stack
+Full status + env table: `docs/backend-stack.md`. Env-gated, no secrets in
+repo; owner pastes values in Vercel. `api/config.js` (Vercel only) exposes
+whitelisted public values; GitHub Pages keeps empty defaults (features off).
+- **OpenCode**: `opencode.json` — local dev config, authorized-only prompt.
+- **PostHog**: privacy-safe manual pageview only (consent + DNT/GPC, no
+  autocapture/recording/cookies/PII), **off by default** (empty key).
+- **Neon / Cloudflare / Dodo Payments**: documented, not connected — see doc
+  for why and the exact owner tap if ever needed.
 - **Supabase**: `supabase/schema.txt` — programs/assets/scans/findings/audit_log,
   RLS owner-only, indexes, `open_findings_by_host` view. Website connects with
   anon key + optional user token. **Never paste service-role key into a website.**

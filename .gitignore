@@ -1,2 +1,8 @@
 findings_ranked.csv
 .DS_Store
+.env
+.env.*
+!.env.example
+*.local
+severity_chart.png
+host_risk.csv

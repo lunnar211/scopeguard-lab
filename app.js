@@ -1,4 +1,6 @@
-import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig, ownAuditReport, ownAuditScore } from './lib.js';
+import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig, ownAuditReport, ownAuditScore, isServiceRoleKey } from './lib.js';
+import { PUBLIC_CONFIG } from './config.js';
+import { initAnalytics } from './analytics.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function download(name, text, type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
@@ -43,13 +45,13 @@ function updateCmd(){ $('cmdOut').textContent=scopeOk?buildNucleiCommand({preset
 $('copyCmd').onclick=()=>navigator.clipboard.writeText($('cmdOut').textContent);
 let tplText='';
 $('tplBtn').onclick=()=>{tplText=templateYaml({id:$('tplId').value,name:$('tplId').value,path:$('tplPath').value,words:$('tplWords').value,logic:$('tplLogic').value,severity:'info'});$('tplOut').textContent=tplText;};
-$('dlTpl').onclick=()=>{if(!tplText)$('tplBtn').click();download(($('tplId').value||'template')+'.yaml',tplText);};
+$('dlTpl').onclick=()=>{if(!tplText)$('tplBtn').click();download((String($('tplId').value||'template').toLowerCase().replace(/[^a-z0-9-]/g,'-')||'template')+'.yaml',tplText);};
 
 // Findings use the same parser as tests (no separate worker copy to drift)
 function renderFindings(result){
   ranked=result.ranked; const s=severityStats(ranked);
-  $('stats').innerHTML=[['Total',s.total],['Critical',s.critical],['High',s.high],['Medium',s.medium],['Low',s.low],['Hosts',s.hostCount],...(result.hasPrev?[['New',result.newCount],['Fixed',result.fixedCount]]:[]),['Bad lines',result.bad]].map(([k,v])=>`<span class="stat"><b>${v}</b> ${k}</span>`).join('');
-  $('findBody').innerHTML=ranked.slice(0,200).map(r=>`<tr><td>${r.score}</td><td class="sev-${esc(r.severity)}">${esc(r.severity)}</td><td>${esc(r.name)}<br><small>${esc(r.template)}</small></td><td>${esc(r.host)}</td><td>${esc(r.matched)}</td></tr>`).join('')||'<tr><td colspan="5">No valid findings.</td></tr>';
+  $('stats').innerHTML=[['Total',s.total],['Critical',s.critical],['High',s.high],['Medium',s.medium],['Low',s.low],['Hosts',s.hostCount],...(result.hasPrev?[['New',result.newCount],['Fixed',result.fixedCount]]:[]),['Bad lines',result.bad]].map(([k,v])=>`<span class="stat"><b>${esc(v)}</b> ${esc(k)}</span>`).join('');
+  $('findBody').innerHTML=ranked.slice(0,200).map(r=>`<tr><td>${esc(r.score)}</td><td class="sev-${esc(r.severity)}">${esc(r.severity)}</td><td>${esc(r.name)}<br><small>${esc(r.template)}</small></td><td>${esc(r.host)}</td><td>${esc(r.matched)}</td></tr>`).join('')||'<tr><td colspan="5">No valid findings.</td></tr>';
   $('csvBtn').disabled=$('jsonBtn').disabled=$('pushBtn').disabled=!ranked.length;
 }
 $('findBtn').onclick=()=>{
@@ -67,7 +69,9 @@ sbLoad();
 $('sbSave').onclick=()=>{localStorage.setItem('scopeguard-sb',JSON.stringify({url:$('sbUrl').value.trim(),key:$('sbKey').value.trim()}));$('sbOut').textContent='Saved in this browser only. Token is never saved.';};
 async function sbFetch(path,opts={}){const url=$('sbUrl').value.trim().replace(/\/$/,'');const key=$('sbKey').value.trim();const token=$('sbToken').value.trim();
   if(!url||!key)throw new Error('Add Supabase URL + anon key first.');
-  const res=await fetch(`${url}/rest/v1/${path}`,{...opts,headers:{apikey:key,Authorization:`Bearer ${token||key}`,'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
+  if(!/^https:\/\//i.test(url))throw new Error('Supabase URL must start with https:// — keys are never sent over plain HTTP.');
+  if(isServiceRoleKey(key)||isServiceRoleKey(token))throw new Error('That looks like a service-role/secret key. Never paste it into a website — use the anon/publishable key + a user token.');
+  const res=await fetch(`${url}/rest/v1/${path}`,{credentials:'omit',referrerPolicy:'no-referrer',...opts,headers:{apikey:key,Authorization:`Bearer ${token||key}`,'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
   const text=await res.text(); if(!res.ok)throw new Error(`HTTP ${res.status}: ${text.slice(0,300)}`); return text?JSON.parse(text):null;}
 $('sbTest').onclick=async()=>{try{await sbFetch('programs?select=id&limit=1');$('sbOut').textContent='✅ Connected. Schema found and RLS responded.';}catch(e){$('sbOut').textContent='❌ '+e.message+'\nCheck schema.txt was run and URL/key are correct.';}};
 $('pushBtn').onclick=async()=>{try{
@@ -102,12 +106,12 @@ async function runAi(task,context){
   if(!cfg.model) throw new Error('Add a model name for custom provider.');
   let res,data;
   if(cfg.kind==='gemini'){
-    res=await fetch(`${cfg.base}/models/${encodeURIComponent(cfg.model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:AI_SYSTEM}]},contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1800}})});
+    res=await fetch(`${cfg.base}/models/${encodeURIComponent(cfg.model)}:generateContent`,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:AI_SYSTEM}]},contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1800}})});
     data=await res.json().catch(()=>({}));
     if(!res.ok) throw new Error(data.error?.message||`AI HTTP ${res.status}`);
     return data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||'AI returned empty response.';
   }
-  res=await fetch(`${cfg.base}/chat/completions`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model:cfg.model,temperature:0.2,max_tokens:1800,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:prompt}]})});
+  res=await fetch(`${cfg.base}/chat/completions`,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model:cfg.model,temperature:0.2,max_tokens:1800,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:prompt}]})});
   data=await res.json().catch(()=>({}));
   if(!res.ok) throw new Error(data.error?.message||`AI HTTP ${res.status}`);
   return data.choices?.[0]?.message?.content||'AI returned empty response.';
@@ -126,16 +130,31 @@ $('oaRun').onclick=async()=>{
   $('oaOut').textContent='Running safe checks…'; const rows=[];
   for(const u of urls){
     const url=/^https?:\/\//i.test(u)?u:'https://'+u; const r={name:url,url,status:0,missing:[],paths:{},secretPatterns:0};
-    try{const res=await fetch(url,{method:'GET',mode:'cors'});r.status=res.status;
+    try{const res=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'});r.status=res.status;
       const need=['content-security-policy','strict-transport-security','x-content-type-options','x-frame-options','referrer-policy','permissions-policy'];
       r.missing=need.filter(h=>!res.headers.get(h)&&!(h==='content-security-policy'&&res.headers.get('content-security-policy-report-only')));
       const txt=(await res.text()).slice(0,400000);
       r.secretPatterns=[/sk-[A-Za-z0-9]{20,}/,/gsk_[A-Za-z0-9]{20,}/,/AIza[A-Za-z0-9_-]{20,}/,/-----BEGIN (RSA |EC )?PRIVATE KEY-----/].filter(p=>p.test(txt)).length;
     }catch(e){r.status=0;r.missing=['(browser CORS blocked header read — verify server-side)'];}
-    for(const path of ['/.env','/.git/config','/admin']){try{const h=await fetch(url.replace(/\/$/,'')+path,{method:'HEAD',mode:'cors'});r.paths[path]=h.status;}catch(e){r.paths[path]='CORS';}}
+    for(const path of ['/.env','/.git/config','/admin']){try{const h=await fetch(url.replace(/\/$/,'')+path,{method:'HEAD',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'});r.paths[path]=h.status;}catch(e){r.paths[path]='CORS';}}
     rows.push(r);
   }
   oaReport=ownAuditReport(rows,new Date().toISOString().slice(0,10));
   $('oaOut').textContent=oaReport; $('oaDl').disabled=false;
 };
 $('oaDl').onclick=()=>download('own-site-bug-report.md',oaReport);
+
+
+// Backend stack (env-gated, no secrets): on Vercel /api/config returns only
+// whitelisted public values; on GitHub Pages it 404s and empty defaults keep
+// PostHog/Supabase-prefill disabled. AI key stays sessionStorage-only above.
+(async()=>{
+  let cfg={...PUBLIC_CONFIG};
+  try{
+    const res=await fetch('api/config',{credentials:'omit',referrerPolicy:'no-referrer'});
+    if(res.ok){const remote=await res.json(); cfg={...cfg,...remote};}
+  }catch{/* static host: defaults stay */}
+  if(cfg.supabaseUrl&&!$('sbUrl').value)$('sbUrl').value=cfg.supabaseUrl;
+  if(cfg.supabaseAnonKey&&!$('sbKey').value)$('sbKey').value=cfg.supabaseAnonKey;
+  initAnalytics(cfg);
+})();

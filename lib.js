@@ -95,7 +95,7 @@ export function severityStats(rows) {
   s.hostCount = s.hosts.size; delete s.hosts; return s;
 }
 export const toCsv = rows => ['severity,score,name,host,matched_at,template', ...rows.map(r => [r.severity, r.score, r.name, r.host, r.matched, r.template].map(csvCell).join(','))].join('\n');
-const csvCell = v => { let t=String(v ?? ''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return `"${t.replace(/"/g, '""')}"`; };
+const csvCell = v => { let t=String(v ?? ''); if(/^[=+\-@\t\r|%]/.test(t) || /^\s+[=+\-@|%]/.test(t)) t="'"+t; return `"${t.replace(/"/g, '""')}"`; };
 
 export function jwtDecode(token) {
   const parts = String(token || '').trim().split('.');
@@ -172,9 +172,17 @@ export function templateYaml({ id, name, author, severity, path, words, logic })
   return `id: ${cleanId}\n\ninfo:\n  name: ${yq(name || 'My Detection Check')}\n  author: ${yq(author || 'dipeshkarki')}\n  severity: ${sevOk}\n  description: Detection-only check. Verify manually before reporting.\n  tags: exposure,misconfig\n\nhttp:\n  - method: GET\n    path:\n      - ${yq("{{BaseURL}}"+(String(path||'/').startsWith('/')?path:'/'+path))}\n    matchers-condition: and\n    matchers:\n      - type: word\n        part: body\n        words:\n${wordList.map(w => `          - ${yq(w)}`).join('\n') || '          - "example"'}\n        condition: or\n${logic === 'negative' ? '        negative: true\n' : ''}      - type: status\n        status:\n          - 200\n`;
 }
 
+const oneLine = v => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
+export function isServiceRoleKey(key) {
+  const k = String(key || '').trim();
+  if (k.startsWith('sb_secret_')) return true;
+  try { const part = k.split('.')[1]; if (!part) return false;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    return JSON.parse(json).role === 'service_role'; } catch { return false; }
+}
 export function reportMarkdown(r) {
   const steps = String(r.steps || '').split(/\r?\n/).filter(Boolean).map((s, i) => `${i + 1}. ${s.replace(/^\d+\.\s*/, '')}`).join('\n');
-  return `# ${r.title || 'Security finding'}\n\n**Severity:** ${r.severity || 'Medium'}  \n**Asset:** ${r.asset || ''}  \n**CVSS:** ${r.cvss || 'Not scored'}\n\n## Summary\n${r.summary || ''}\n\n## Steps to reproduce\n${steps}\n\n## Proof\n${r.proof || 'Redact cookies, tokens and other users data before submitting.'}\n\n## Impact\n${r.impact || ''}\n\n## Suggested fix\n${r.fix || ''}\n\n---\nTested only inside authorized scope. One bug per report. Impact stated only as proven.\n`;
+  return `# ${oneLine(r.title) || 'Security finding'}\n\n**Severity:** ${oneLine(r.severity) || 'Medium'}  \n**Asset:** ${oneLine(r.asset)}  \n**CVSS:** ${oneLine(r.cvss) || 'Not scored'}\n\n## Summary\n${r.summary || ''}\n\n## Steps to reproduce\n${steps}\n\n## Proof\n${r.proof || 'Redact cookies, tokens and other users data before submitting.'}\n\n## Impact\n${r.impact || ''}\n\n## Suggested fix\n${r.fix || ''}\n\n---\nTested only inside authorized scope. One bug per report. Impact stated only as proven.\n`;
 }
 
 // AI assistant helpers — key stays in browser; prompts are redacted before send.
@@ -226,20 +234,21 @@ export function ownAuditScore(r){
   if(r.paths&&((r.paths['/.env']===200)||(r.paths['/.git/config']===200)))s-=40;
   return Math.max(0,s);
 }
+const mdCell = v => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export function ownAuditReport(rows,dateStr){
   const lines=[`# Own-Site Safe Security Audit — ${dateStr}`,'','Authorized owner audit. Safe checks only: homepage status/headers, HEAD /.env, /.git/config, /admin, secret-pattern scan of homepage HTML. No exploitation, brute force, payloads or destructive attacks.',''];
   const live=rows.filter(r=>r.status===200).length;
   lines.push(`- Sites checked: ${rows.length} · Live (200): ${live} · Secret patterns found: ${rows.reduce((a,r)=>a+(r.secretPatterns||0),0)}`,'');
   lines.push('| Site | Status | Score | Missing headers | /.env | /.git/config | /admin |','|---|---|---|---|---|---|---|');
-  for(const r of rows)lines.push(`| ${r.name||r.url} | ${r.status||'error'} | ${ownAuditScore(r)}/100 | ${(r.missing||[]).join(', ')||'none'} | ${r.paths?.['/.env']??'-'} | ${r.paths?.['/.git/config']??'-'} | ${r.paths?.['/admin']??'-'} |`);
+  for(const r of rows)lines.push(`| ${mdCell(r.name||r.url)} | ${r.status||'error'} | ${ownAuditScore(r)}/100 | ${mdCell((r.missing||[]).join(', ')||'none')} | ${r.paths?.['/.env']??'-'} | ${r.paths?.['/.git/config']??'-'} | ${r.paths?.['/admin']??'-'} |`);
   lines.push('','## Bugs / fixes (priority)','');
   let n=0;
   for(const r of rows){
-    if(r.status!==200)lines.push(`${++n}. **${r.name||r.url}** — homepage not 200 (${r.status||'error'}). Check deploy/DNS.`);
-    if(r.secretPatterns)lines.push(`${++n}. **${r.name||r.url}** — secret-like pattern in homepage HTML. Rotate that key and remove from client code.`);
-    if(r.paths&&r.paths['/.env']===200)lines.push(`${++n}. **${r.name||r.url}** — /.env reachable. Block it at host and rotate secrets.`);
-    if(r.paths&&r.paths['/.git/config']===200)lines.push(`${++n}. **${r.name||r.url}** — /.git/config reachable. Block .git at host.`);
-    if((r.missing||[]).length)lines.push(`${++n}. **${r.name||r.url}** — add headers: ${r.missing.join(', ')} (vercel.json / host config; GitHub Pages cannot set most headers).`);
+    if(r.status!==200)lines.push(`${++n}. **${mdCell(r.name||r.url)}** — homepage not 200 (${r.status||'error'}). Check deploy/DNS.`);
+    if(r.secretPatterns)lines.push(`${++n}. **${mdCell(r.name||r.url)}** — secret-like pattern in homepage HTML. Rotate that key and remove from client code.`);
+    if(r.paths&&r.paths['/.env']===200)lines.push(`${++n}. **${mdCell(r.name||r.url)}** — /.env reachable. Block it at host and rotate secrets.`);
+    if(r.paths&&r.paths['/.git/config']===200)lines.push(`${++n}. **${mdCell(r.name||r.url)}** — /.git/config reachable. Block .git at host.`);
+    if((r.missing||[]).length)lines.push(`${++n}. **${mdCell(r.name||r.url)}** — add headers: ${r.missing.join(', ')} (vercel.json / host config; GitHub Pages cannot set most headers).`);
   }
   if(!n)lines.push('No bugs found in these safe checks. Keep headers enforced and re-audit after deploys.');
   lines.push('','## Honest limits','Homepage + 3 HEAD paths only. Auth flows, API routes, rate limits and dependencies need a deeper authorized pass (login test account + npm audit per repo). Scores are configuration/exposure scores, not a full pentest.');

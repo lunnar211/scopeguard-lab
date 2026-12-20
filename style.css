@@ -20,3 +20,4 @@ label{display:block;margin:12px 0;color:#cfe3ff;font-weight:650}input,select,tex
 .cvss{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cvss label{margin:0;font-size:13px}
 footer{padding:26px 5vw;border-top:1px solid #1e3a5f;color:#9fb6d8;text-align:center}
 @media(max-width:900px){.hero,.grid2,.grid3{grid-template-columns:1fr}nav{display:none}}
+.consent{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;max-width:760px;margin:auto}

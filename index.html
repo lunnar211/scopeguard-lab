@@ -1,9 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ScopeGuard Power — Authorized Ethical Hacking Lab</title>
 <meta name="description" content="Authorized-only bug bounty lab: scope gate, direct local security tools, Nuclei builder, fast findings triage, Supabase, Kaggle and n8n packs. By Dipesh Karki, Nepal.">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><a class="brand" href="#top">🛡️ <span>ScopeGuard Power<small>Authorized ethical hacking · Bug bounty · Nuclei</small></span></a>
-<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#ai">AI Assistant</a><a href="#report">Report</a></nav></header>
+<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#ai">AI Assistant</a><a href="#report">Report</a><a href="#backend">Backend</a></nav></header>
 <main id="top">
 <section class="hero"><div><p class="kick">Permission first. Power second.</p><h1>Direct tools online.<br>Scanning only where you are allowed.</h1>
 <p class="lead">Fast local tools run instantly in your browser: scope gate, JWT, URL, headers, hash, encoder, CVSS, template builder and findings triage. Nuclei scans run on <b>your</b> machine/VPS inside written scope — never as a public “hack any site” service.</p>
@@ -99,5 +99,10 @@
 <div class="row"><button class="btn primary small" id="oaRun">Run safe checks</button><button class="btn small" id="oaDl" disabled>Download bug report .md</button></div>
 <p class="note">Safe only: homepage status + HEAD /.env, /.git/config, /admin. No attacks, payloads or brute force. Browser CORS may hide headers/status for some sites — then use the report template with server-side results.</p></div>
 <div class="card"><pre id="oaOut" class="out tall">Tick ownership, add your sites, run safe checks. Bug report appears here.</pre></div></div></section>
+<section id="backend"><h2>10 · Backend stack — env-gated, no secrets</h2><div class="grid3">
+<div class="card"><h3>OpenCode + PostHog</h3><p><a href="opencode.json" download>opencode.json</a> for local dev (authorized-only prompt, ask-permission). PostHog pageview counting is <b>off by default</b> (empty key): consent first, Do Not Track / GPC respected, no autocapture, no recording, no cookies, no personal data.</p></div>
+<div class="card"><h3>Supabase · Neon</h3><p>Supabase schema is ready (RLS owner-only, anon key + user token, never service-role). Neon is a documented Postgres alternative only — not connected, no duplicate database.</p></div>
+<div class="card"><h3>Cloudflare · Dodo</h3><p>Documented, not connected: no form/storage need for Cloudflare yet, no paid tier for Dodo yet. Secrets, if ever added, live only in server environment variables.</p><p><a class="btn small" href="docs/backend-stack.md">Backend stack doc</a></p></div>
+</div></section>
 </main><footer>ScopeGuard Power · Dipesh Karki, Nepal · Authorized testing only · Nuclei by ProjectDiscovery (MIT), independent tool</footer>
 <script type="module" src="app.js"></script></body></html>
