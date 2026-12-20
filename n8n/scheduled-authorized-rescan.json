@@ -1,0 +1,127 @@
+{
+  "name": "ScopeGuard - Scheduled Authorized Re-scan",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Weekly schedule",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyWeek",
+              "weekday": 1,
+              "hour": 3,
+              "minute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Scope gate (edit me)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const fs=require('fs');const scope=JSON.parse(fs.readFileSync('/opt/scopeguard/scope.json','utf8'));if(!scope.ok) throw new Error('Scope gate failed');if(scope.expiry && new Date(scope.expiry)<new Date()) throw new Error('Scope expired - stop');return [{json:{targets:scope.targets,reference:scope.reference}}];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Run Nuclei on YOUR VPS",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "command": "cd /opt/scopeguard && nuclei -config nuclei-safe-config.yaml -list targets.txt -jsonl-export findings.jsonl && cat findings.jsonl"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Parse + filter new high/critical",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const lines=($input.first().json.stdout||'').split('\\n').filter(Boolean);const rows=lines.map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);const hot=rows.filter(r=>['critical','high'].includes((r.info?.severity||'').toLowerCase()));return [{json:{total:rows.length,hot:hot.length,findings:hot}}];"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Alert (add Telegram/Slack/email)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Weekly schedule": {
+      "main": [
+        [
+          {
+            "node": "Scope gate (edit me)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scope gate (edit me)": {
+      "main": [
+        [
+          {
+            "node": "Run Nuclei on YOUR VPS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Nuclei on YOUR VPS": {
+      "main": [
+        [
+          {
+            "node": "Parse + filter new high/critical",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + filter new high/critical": {
+      "main": [
+        [
+          {
+            "node": "Alert (add Telegram/Slack/email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

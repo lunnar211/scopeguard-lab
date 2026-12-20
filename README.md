@@ -1,51 +1,42 @@
-# ScopeGuard Lab — Ethical Hacking & Bug Bounty with Nuclei
+# ScopeGuard Power — Authorized Ethical Hacking Lab
 
-A free, authorized-only lab for ethical hackers and bug bounty hunters, built around
-[ProjectDiscovery Nuclei](https://github.com/projectdiscovery/nuclei) (MIT licensed).
+Powerful, authorized-only upgrade pack by **Dipesh Karki, Nepal**.
+Golden rule: own systems, written permission, official bug bounty scope, or CTF labs.
+**No permission = no testing. This is not a “hack any website” service.**
 
-**Golden rule:** test only your own systems, systems with written permission, official
-bug bounty program scope, or CTF/practice labs. No permission = no testing.
+## Direct online tools (browser, instant, no upload)
+- Scope gate with expiry — Nuclei builder stays locked until authorization passes
+- JWT decoder (alg=none / expiry warnings), URL analyzer, security-header checker
+- Hash identifier (identify only, no cracking), Base64/URL encoder-decoder
+- CVSS 3.1 calculator, Nuclei template generator, report builder
+- Findings lab: Web Worker JSONL parsing, dedupe, ranking, new/fixed diff, CSV/JSON export
 
-## What is inside
+## Backend stack
+- **Supabase**: `supabase/schema.txt` — programs/assets/scans/findings/audit_log,
+  RLS owner-only, indexes, `open_findings_by_host` view. Website connects with
+  anon key + optional user token. **Never paste service-role key into a website.**
+- **Kaggle**: `kaggle/` notebook + `analyze_findings.py` — findings analysis,
+  host risk, severity chart. Analysis only; never scan from Kaggle.
+- **n8n** (self-hosted on your VPS): scheduled authorized re-scan with scope-expiry
+  gate, findings webhook → Supabase + alert, daily scope-expiry guard.
+  Add your own credentials inside n8n; none are included.
 
-| Section | What it does |
-|---|---|
-| Scope checker | Documents permission basis + targets; refuses to proceed without authorization |
-| Command builder | Builds a polite Nuclei command (low rate limit, host back-off, intrusive tags excluded) |
-| Template studio | Generates detection-only YAML templates + 3 ready-made examples in `templates/` |
-| Findings triage | Parses Nuclei JSONL in the browser: dedupe, severity stats, priority sort, CSV/Markdown export |
-| Report builder | Clean Markdown bug bounty report |
-| Learn | 10-lesson Nuclei roadmap with progress saved locally |
-| Kaggle | Notebook + Python script to analyse `findings.jsonl` (charts, host ranking) |
-| n8n | Importable workflows: scheduled re-scan with scope gate + findings intake webhook |
+## Fast authorized workflow
+1. Pass scope gate → download `targets.txt` + `scope.json`
+2. Run Nuclei on your machine/VPS with the generated polite command
+3. Paste `findings.jsonl` into Findings lab → diff vs last run
+4. Push ranked findings to Supabase; alert only new high/critical via n8n
+5. Weekly Kaggle analysis; verify by hand; submit clean report
 
-## Honest architecture
+## Honest limits
+- Website never scans arbitrary targets. Public scanning services are abuse-prone
+  and Nuclei docs warn against running it as a service.
+- Supabase/Kaggle/n8n need your own accounts/VPS and credentials.
+- Existing ScopeGuard GitHub Pages site stays live; this v2 pack is ready to deploy
+  once the old repo execution-risk flag is cleared by owner approval.
 
-- **This website never scans anything.** Nuclei's own documentation warns that running
-  it as a service poses security risks. The site builds commands/configs; scans run on
-  your machine or VPS, under your identity and your scope.
-- **Kaggle analyses results, it does not scan.** Scanning from Kaggle would abuse their
-  platform and hide your identity from the program.
-- **n8n runs on your own VPS** (self-hosted) with your own alert credentials. No
-  credentials are included in the workflow files.
-
-## Quick start
-
+## Test
 ```bash
-go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
-nuclei -update-templates
-# Use the Scope checker on the site → targets.txt
-nuclei -config downloads/nuclei-safe-config.yaml -list targets.txt
-python kaggle/analyze_findings.py findings.jsonl
+node tests/test.mjs
+python3 kaggle/analyze_findings.py downloads/sample-findings.jsonl
 ```
-
-## Files
-
-- `index.html`, `style.css`, `app.js` — the static site (no build step, no tracking)
-- `templates/` — detection-only example templates
-- `downloads/` — safe Nuclei config + sample findings
-- `kaggle/` — analysis notebook + script
-- `n8n/` — automation workflows (import into self-hosted n8n)
-- `tests/test.mjs` — `node tests/test.mjs`
-
-Built by **Dipesh Karki, Nepal**. Independent learning tool — not affiliated with ProjectDiscovery.

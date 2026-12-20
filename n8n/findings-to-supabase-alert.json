@@ -1,0 +1,117 @@
+{
+  "name": "ScopeGuard - Findings to Supabase + Alert",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Findings webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scopeguard-findings",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Normalize findings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const body=$input.first().json.body||$input.first().json;const rows=Array.isArray(body)?body:[body];return rows.map(r=>({json:{template_id:r['template-id']||r.template_id,name:r.info?.name||r.name,severity:(r.info?.severity||r.severity||'unknown').toLowerCase(),host:r.host,matched_at:r['matched-at']||r.matched_at,status:'open'}}));"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Insert Supabase (add credentials)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT.supabase.co/rest/v1/findings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "YOUR_ANON_KEY"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_USER_TOKEN"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Alert if critical/high",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Findings webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize findings": {
+      "main": [
+        [
+          {
+            "node": "Insert Supabase (add credentials)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Supabase (add credentials)": {
+      "main": [
+        [
+          {
+            "node": "Alert if critical/high",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

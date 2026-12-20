@@ -1,28 +1,25 @@
 id: exposed-env-file
 
 info:
-  name: "Exposed .env File"
+  name: Exposed .env File
   author: dipeshkarki
   severity: high
-  description: "Checks whether a .env file with application secrets is publicly readable. Detection only: do not download or use any secret you see; report immediately."
-  remediation: "Remove .env from the web root, block dotfile access, and rotate every exposed secret."
-  tags: exposure,misconfig,scopeguard
+  description: Detection-only. If matched, stop, do not download secrets, report to owner/program.
+  tags: exposure,config
 
 http:
   - method: GET
     path:
       - "{{BaseURL}}/.env"
-
     matchers-condition: and
     matchers:
-      - type: status
-        status:
-          - 200
       - type: word
         part: body
         words:
           - "APP_KEY="
           - "DB_PASSWORD="
+          - "DATABASE_URL="
         condition: or
-
-# Detection only. If this matches, stop and report. Never use exposed secrets.
+      - type: status
+        status:
+          - 200

@@ -1,64 +1,40 @@
-import { readFileSync, existsSync } from "node:fs";
-import { execSync } from "node:child_process";
+import assert from 'node:assert';
+import { normalizeTargets, validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, jwtDecode, analyzeHeaders, cvss31, templateYaml } from '../lib.js';
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 
-let pass = 0, fail = 0;
-const ok = (cond, name) => { cond ? pass++ : (fail++, console.error("FAIL:", name)); };
-const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+let t = normalizeTargets('https://App.Example.com/path\napp.example.com\n*.example.com\nbad host\n# comment');
+ok(t.targets.length === 2 && t.wildcards.length === 1 && t.rejected.length === 1, 'normalize targets');
 
-const html = read("index.html"), js = read("app.js"), css = read("style.css");
+let bad = validateScope({ targetsRaw: 'example.com', basis: 'none', reference: '', readRules: false, rateOk: false, dataOk: false });
+ok(!bad.ok && bad.errors.length >= 4, 'no permission locked');
+let good = validateScope({ targetsRaw: 'app.example.com', basis: 'bounty', reference: 'Program scope page', expiry: '2099-01-01', readRules: true, rateOk: true, dataOk: true });
+ok(good.ok, 'authorized scope passes');
+let expired = validateScope({ targetsRaw: 'app.example.com', basis: 'own', reference: 'mine', expiry: '2020-01-01', readRules: true, rateOk: true, dataOk: true });
+ok(!expired.ok, 'expired scope locked');
 
-// Structure
-for (const id of ["scope","command","templates","triage","report","learn","kaggle","n8n","rules"])
-  ok(html.includes(`id="${id}"`), `section #${id}`);
-ok(html.includes("Dipesh Karki"), "owner credit");
-ok(html.includes("github.com/projectdiscovery/nuclei"), "nuclei credit link");
-ok(html.includes("Authorized only") || html.includes("authorized"), "authorized-only messaging");
-ok(!/admin@/i.test(html + js) && !/(?<!DB_)password\s*[:=]\s*["'][^"']+["']/i.test(js), "no admin email / password leak");
+let cmd = buildNucleiCommand({ preset: 'fast', tags: 'cve,exposure' });
+ok(cmd.includes('-rate-limit 80') && cmd.includes('-exclude-tags dos,fuzz,intrusive,bruteforce') && cmd.includes('-no-interactsh'), 'safe fast command');
+ok(buildNucleiCommand({ rate: 9999 }).includes('-rate-limit 150'), 'rate capped');
 
-// Safety defaults in command builder
-ok(js.includes("-exclude-tags dos,fuzz,intrusive,bruteforce"), "intrusive tags excluded");
-ok(js.includes("-no-interactsh"), "OAST off option");
-ok(js.includes("-host-backoff"), "host backoff");
-ok(js.includes("-jsonl-export findings.jsonl"), "jsonl export");
-ok(js.includes('basis === "none"'), "scope checker refuses no-permission");
-ok(!js.includes("fetch("), "site makes no network calls (never scans)");
+const sample = [
+  '{"template-id":"a","info":{"name":"A","severity":"high"},"host":"https://x.example.com","matched-at":"https://x.example.com/.env"}',
+  '{"template-id":"a","info":{"name":"A","severity":"high"},"host":"https://x.example.com","matched-at":"https://x.example.com/.env"}',
+  '{"template-id":"b","info":{"name":"B","severity":"low"},"host":"https://x.example.com","matched-at":"https://x.example.com/"}',
+  'not json'
+].join('\n');
+let parsed = parseFindings(sample);
+ok(parsed.rows.length === 3 && parsed.bad === 1, 'parse findings');
+let ranked = dedupeRank(parsed.rows);
+ok(ranked.length === 2 && ranked[0].severity === 'high', 'dedupe + rank');
+let d = diffFindings(ranked, ranked.slice(1));
+ok(d.newRows.length === 1 && d.fixedRows.length === 0, 'diff new');
 
-// Downloads exist and parse
-for (const f of ["templates/missing-security-headers.yaml","templates/exposed-git-config.yaml",
-  "templates/exposed-env-file.yaml","downloads/nuclei-safe-config.yaml",
-  "downloads/sample-findings.jsonl","kaggle/analyze_findings.py",
-  "kaggle/nuclei-findings-analysis.ipynb","n8n/nuclei-scheduled-rescan.json",
-  "n8n/findings-intake-webhook.json","README.md","vercel.json"])
-  ok(existsSync(new URL("../" + f, import.meta.url)), `file ${f}`);
-
-const wf1 = JSON.parse(read("n8n/nuclei-scheduled-rescan.json"));
-ok(wf1.nodes.some(n => n.name.includes("Scope gate")), "n8n scope gate node");
-ok(wf1.nodes.some(n => n.type.includes("executeCommand")), "n8n nuclei execute node");
-ok(!JSON.stringify(wf1).match(/api[_-]?key|password|token/i), "n8n workflow has no secrets");
-const wf2 = JSON.parse(read("n8n/findings-intake-webhook.json"));
-ok(wf2.nodes.some(n => n.type.includes("webhook")), "n8n webhook node");
-
-const nb = JSON.parse(read("kaggle/nuclei-findings-analysis.ipynb"));
-ok(nb.nbformat === 4 && nb.cells.length >= 6, "kaggle notebook valid");
-
-const sample = read("downloads/sample-findings.jsonl").trim().split("\n").map(l => JSON.parse(l));
-ok(sample.length === 6, "sample findings parse");
-
-for (const t of ["missing-security-headers","exposed-git-config","exposed-env-file"]) {
-  const y = read(`templates/${t}.yaml`);
-  ok(y.includes(`id: ${t}`) && y.includes("matchers:") && y.includes("severity:"), `template ${t}`);
-}
-ok(read("downloads/nuclei-safe-config.yaml").includes("rate-limit: 30"), "safe config rate limit");
-
-// Python analysis script actually runs on the sample
-const out = execSync("python3 kaggle/analyze_findings.py downloads/sample-findings.jsonl",
-  { cwd: new URL("..", import.meta.url).pathname }).toString();
-ok(out.includes("Unique findings: 5"), "python dedupes 6 -> 5");
-ok(out.includes("findings_ranked.csv"), "python writes csv");
-
-// CSS sanity
-ok(css.includes("@media (max-width:900px)"), "mobile responsive");
-ok(css.includes("prefers-reduced-motion"), "reduced motion");
-
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+let jwt = jwtDecode(`${b64({ alg: 'none' })}.${b64({ sub: '1' })}.sig`);
+ok(jwt.notes.some(x => x.includes('alg=none')), 'jwt none warning');
+let hdrs = analyzeHeaders('Strict-Transport-Security: max-age=31536000\nX-Content-Type-Options: nosniff');
+ok(hdrs.find(h => h.name === 'strict-transport-security').present && !hdrs.find(h => h.name === 'content-security-policy').present, 'headers');
+let cvss = cvss31({ AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' });
+ok(cvss.score === 9.8 && cvss.rating === 'Critical', 'cvss 9.8');
+ok(templateYaml({ id: 'My Check', words: 'secret', logic: 'positive' }).includes('id: my-check'), 'template yaml');
+console.log(`PASS ${n}/${n}`);

@@ -1,30 +1,26 @@
 id: missing-security-headers
 
 info:
-  name: "Missing Security Headers"
+  name: Missing Security Headers
   author: dipeshkarki
   severity: low
-  description: "Checks whether the response is missing important security headers."
-  remediation: "Add the missing security headers at the server or CDN level."
-  tags: exposure,misconfig,scopeguard
+  description: Detection-only check for missing hardening headers. Verify manually.
+  tags: misconfig,headers
 
 http:
   - method: GET
     path:
       - "{{BaseURL}}/"
-
     matchers-condition: and
     matchers:
-      - type: status
-        status:
-          - 200
       - type: word
         part: header
         words:
           - "strict-transport-security"
-          - "x-frame-options"
+          - "content-security-policy"
           - "x-content-type-options"
-        condition: and
+        condition: or
         negative: true
-
-# Authorized targets only. Validate: nuclei -validate -t missing-security-headers.yaml
+      - type: status
+        status:
+          - 200

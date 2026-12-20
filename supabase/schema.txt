@@ -1,0 +1,85 @@
+-- ScopeGuard Power — Supabase schema (run in SQL Editor)
+-- Authorized testing records only. RLS owner-only. Never expose service-role key.
+create extension if not exists pgcrypto;
+
+create table if not exists public.programs (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid(),
+  name text not null,
+  basis text not null check (basis in ('own','written','bounty','ctf')),
+  reference text not null,
+  scope_url text,
+  expires_at date,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.assets (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid(),
+  program_id uuid references public.programs(id) on delete cascade,
+  host text not null,
+  in_scope boolean not null default true,
+  notes text,
+  created_at timestamptz not null default now(),
+  unique(owner_id, host)
+);
+create table if not exists public.scans (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid(),
+  program_id uuid references public.programs(id) on delete set null,
+  tool text not null default 'nuclei',
+  preset text check (preset in ('polite','balanced','fast')),
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  findings_count int not null default 0
+);
+create table if not exists public.findings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid(),
+  program_id uuid references public.programs(id) on delete set null,
+  scan_id uuid references public.scans(id) on delete set null,
+  template_id text not null,
+  name text not null,
+  severity text not null check (severity in ('critical','high','medium','low','info','unknown')),
+  host text,
+  matched_at text,
+  score int not null default 0,
+  status text not null default 'open' check (status in ('open','verified','reported','fixed','false_positive','accepted_risk')),
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  unique(owner_id, template_id, matched_at)
+);
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null default auth.uid(),
+  action text not null,
+  detail jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists findings_owner_severity_idx on public.findings(owner_id, severity, status);
+create index if not exists findings_host_idx on public.findings(owner_id, host);
+create index if not exists findings_score_idx on public.findings(owner_id, score desc);
+create index if not exists programs_expiry_idx on public.programs(owner_id, expires_at);
+
+alter table public.programs enable row level security;
+alter table public.assets enable row level security;
+alter table public.scans enable row level security;
+alter table public.findings enable row level security;
+alter table public.audit_log enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['programs','assets','scans','findings','audit_log'] loop
+    execute format('drop policy if exists %I on public.%I', t||'_owner_all', t);
+    execute format('create policy %I on public.%I for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id)', t||'_owner_all', t);
+  end loop;
+end $$;
+
+create or replace view public.open_findings_by_host as
+select owner_id, host, count(*) as open_count,
+       count(*) filter (where severity='critical') as critical,
+       count(*) filter (where severity='high') as high,
+       max(score) as max_score
+from public.findings
+where status in ('open','verified')
+group by owner_id, host;

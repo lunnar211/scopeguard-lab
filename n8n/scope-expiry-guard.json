@@ -1,0 +1,78 @@
+{
+  "name": "ScopeGuard - Scope Expiry Guard",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Daily check",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyDay",
+              "hour": 8,
+              "minute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Check scope expiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const fs=require('fs');const scope=JSON.parse(fs.readFileSync('/opt/scopeguard/scope.json','utf8'));const days=scope.expiry?Math.ceil((new Date(scope.expiry)-Date.now())/86400000):null;return [{json:{expiry:scope.expiry,daysLeft:days,expired:days!==null&&days<0,warning:days!==null&&days<7}}];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Alert owner (add channel)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Daily check": {
+      "main": [
+        [
+          {
+            "node": "Check scope expiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check scope expiry": {
+      "main": [
+        [
+          {
+            "node": "Alert owner (add channel)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
