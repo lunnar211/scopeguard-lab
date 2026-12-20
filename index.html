@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScopeGuard Lab — Ethical Hacking & Bug Bounty with Nuclei</title>
+<meta name="description" content="Authorized-only ethical hacking and bug bounty lab: scope checker, safe Nuclei command builder, template studio, findings triage, report builder, Kaggle analysis and n8n automation. By Dipesh Karki, Nepal.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 5 90 20v30c0 25-18 38-40 45C28 88 10 75 10 50V20z' fill='%230f766e'/%3E%3Cpath d='M32 50l13 13 24-28' stroke='white' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="ScopeGuard Lab home">
+    <span class="shield" aria-hidden="true">✓</span>
+    <span><strong>ScopeGuard Lab</strong><small>Ethical hacking · Bug bounty · Nuclei</small></span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#scope">Scope</a><a href="#command">Command</a><a href="#templates">Templates</a>
+    <a href="#triage">Triage</a><a href="#report">Report</a><a href="#learn">Learn</a>
+    <a href="#kaggle">Kaggle</a><a href="#n8n">n8n</a><a href="#rules">Rules</a>
+  </nav>
+  <button id="themeBtn" class="ghost" type="button" aria-label="Toggle dark mode">Dark</button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="kicker">Permission first. Always.</p>
+      <h1>Find bugs like a hunter.<br>Stay inside the scope like a professional.</h1>
+      <p class="lead">A free lab for ethical hackers and bug bounty hunters, built around
+      <a href="https://github.com/projectdiscovery/nuclei" target="_blank" rel="noopener">ProjectDiscovery Nuclei</a> —
+      the YAML-template vulnerability scanner. Check your scope, build a safe scan command, write your own
+      detection templates, triage findings, and automate the boring parts with Kaggle and n8n.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#scope">1 · Check my scope</a>
+        <a class="btn" href="#command">2 · Build scan command</a>
+        <a class="btn" href="#learn">Learn step by step</a>
+      </div>
+      <ul class="hero-points">
+        <li><strong>Authorized only:</strong> your own systems, written permission, or an official bug bounty program.</li>
+        <li><strong>No scanning from this website.</strong> Nuclei's own docs warn against running it as a public service — so this site builds the command, and the scan runs on <em>your</em> machine or VPS.</li>
+        <li><strong>Polite by default:</strong> low rate limits, host back-off, and intrusive template tags excluded.</li>
+      </ul>
+    </div>
+    <div class="hero-card" aria-label="The golden workflow">
+      <h2>The golden workflow</h2>
+      <ol class="flow">
+        <li><span>Scope</span>Read the program rules. Write down exactly what is allowed.</li>
+        <li><span>Recon</span>Learn the target surface you are allowed to touch.</li>
+        <li><span>Scan</span>Run Nuclei slowly, with safe templates, on in-scope hosts only.</li>
+        <li><span>Verify</span>Reproduce by hand. Kill false positives before you report.</li>
+        <li><span>Report</span>Clear steps, real impact, honest severity.</li>
+        <li><span>Automate</span>n8n schedules re-scans; Kaggle analyses findings data.</li>
+      </ol>
+      <p class="warn">No permission = no testing. That is not ethical hacking. That is a crime.</p>
+    </div>
+  </section>
+
+  <section id="scope" class="section">
+    <h2>1 · Scope checker</h2>
+    <p class="sub">Answer honestly. If any answer is “no”, the tool refuses to build a scan — that refusal is the feature.</p>
+    <div class="grid two">
+      <form id="scopeForm" class="card" autocomplete="off">
+        <label>Target host or URL (one per line, max 50)
+          <textarea id="scopeTargets" rows="4" placeholder="https://app.example.com&#10;api.example.com"></textarea>
+        </label>
+        <label>Why are you allowed to test this?
+          <select id="scopeBasis">
+            <option value="">— choose —</option>
+            <option value="own">It is my own system / my own lab</option>
+            <option value="written">I have written permission from the owner</option>
+            <option value="bounty">It is inside an official bug bounty program scope</option>
+            <option value="ctf">It is a CTF / practice lab made for hacking</option>
+            <option value="none">I have no permission</option>
+          </select>
+        </label>
+        <label>Program / permission reference (name, URL or ticket)
+          <input id="scopeRef" type="text" placeholder="e.g. ExampleCorp public program — scope page">
+        </label>
+        <div class="checks">
+          <label><input type="checkbox" id="scopeRead"> I read the full scope and rules (including out-of-scope list)</label>
+          <label><input type="checkbox" id="scopeRate"> I will respect rate limits and stop if the target slows down</label>
+          <label><input type="checkbox" id="scopeData"> If I find private data, I stop, do not download it, and report it</label>
+        </div>
+        <button class="btn primary" type="submit">Check scope</button>
+      </form>
+      <div class="card">
+        <h3>Verdict</h3>
+        <div id="scopeVerdict" class="verdict idle">Fill the form and press “Check scope”.</div>
+        <div class="row">
+          <button class="btn small" id="dlTargets" type="button" disabled>Download targets.txt</button>
+          <button class="btn small" id="dlScope" type="button" disabled>Download scope.json</button>
+        </div>
+        <p class="note">Wildcard targets like <code>*.example.com</code> are flagged: only use them if the program
+        explicitly allows every subdomain, and still exclude out-of-scope hosts with Nuclei's
+        <code>-exclude-hosts</code> flag.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="command" class="section">
+    <h2>2 · Safe Nuclei command builder</h2>
+    <p class="sub">Install Nuclei first (Go): <code>go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest</code>
+    then <code>nuclei -update-templates</code>. Full docs: <a href="https://docs.projectdiscovery.io" target="_blank" rel="noopener">docs.projectdiscovery.io</a>.</p>
+    <div class="grid two">
+      <form id="cmdForm" class="card" autocomplete="off">
+        <label>Target file <input id="cmdList" type="text" value="targets.txt"></label>
+        <fieldset><legend>Severity</legend>
+          <div class="checks inline" id="cmdSeverity">
+            <label><input type="checkbox" value="critical" checked> critical</label>
+            <label><input type="checkbox" value="high" checked> high</label>
+            <label><input type="checkbox" value="medium" checked> medium</label>
+            <label><input type="checkbox" value="low"> low</label>
+            <label><input type="checkbox" value="info"> info</label>
+          </div>
+        </fieldset>
+        <label>Template tags (comma separated, optional)
+          <input id="cmdTags" type="text" placeholder="cve,exposure,misconfig">
+        </label>
+        <div class="grid two tight">
+          <label>Rate limit (req/sec) <input id="cmdRate" type="number" min="1" max="150" value="30"></label>
+          <label>Concurrency <input id="cmdConc" type="number" min="1" max="50" value="10"></label>
+          <label>Bulk size (hosts) <input id="cmdBulk" type="number" min="1" max="50" value="10"></label>
+          <label>Timeout (sec) <input id="cmdTimeout" type="number" min="3" max="60" value="10"></label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="cmdExclude" checked> Exclude intrusive tags (dos, fuzz, intrusive, bruteforce)</label>
+          <label><input type="checkbox" id="cmdNoOast" checked> Disable interactsh / OAST templates (<code>-no-interactsh</code>)</label>
+          <label><input type="checkbox" id="cmdBackoff" checked> Host back-off when target blocks or slows (<code>-host-backoff</code>)</label>
+          <label><input type="checkbox" id="cmdNewOnly"> Only new templates from latest release (<code>-new-templates</code>)</label>
+        </div>
+        <label>Custom template file (optional) <input id="cmdTemplate" type="text" placeholder="my-template.yaml"></label>
+      </form>
+      <div class="card">
+        <h3>Your command</h3>
+        <pre id="cmdOut" class="code" tabindex="0"></pre>
+        <div class="row">
+          <button class="btn small primary" id="copyCmd" type="button">Copy command</button>
+          <button class="btn small" id="dlConfig" type="button">Download nuclei-config.yaml</button>
+          <a class="btn small" href="downloads/nuclei-safe-config.yaml" download>Safe config (ready-made)</a>
+        </div>
+        <p class="note" id="cmdNote"></p>
+        <h3>Before you press Enter</h3>
+        <ul class="tight-list">
+          <li>Every host in <code>targets.txt</code> is inside the written scope.</li>
+          <li>Rate limit matches the program rules (when in doubt, go slower).</li>
+          <li>You have a stop plan: Ctrl+C, and a note of what you already sent.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="templates" class="section">
+    <h2>3 · Template studio</h2>
+    <p class="sub">Nuclei templates are simple YAML: one request + matchers that prove the issue.
+    Build a <em>detection-only</em> template here, validate it with <code>nuclei -validate -t my-template.yaml</code>,
+    then run it only on in-scope targets.</p>
+    <div class="grid two">
+      <form id="tplForm" class="card" autocomplete="off">
+        <label>Preset
+          <select id="tplPreset">
+            <option value="headers">Missing security headers check</option>
+            <option value="git">Exposed .git/config check</option>
+            <option value="env">Exposed .env file check</option>
+            <option value="custom">Custom path + word matcher</option>
+          </select>
+        </label>
+        <label>Template id (lowercase-with-dashes) <input id="tplId" type="text" value="missing-security-headers"></label>
+        <label>Name <input id="tplName" type="text" value="Missing Security Headers"></label>
+        <label>Author <input id="tplAuthor" type="text" value="dipeshkarki"></label>
+        <label>Severity
+          <select id="tplSeverity"><option>info</option><option selected>low</option><option>medium</option><option>high</option><option>critical</option></select>
+        </label>
+        <label>Path to request <input id="tplPath" type="text" value="/"></label>
+        <label>Words that prove the issue (comma separated)
+          <input id="tplWords" type="text" placeholder="strict-transport-security, x-frame-options">
+        </label>
+        <label>Matcher logic
+          <select id="tplLogic">
+            <option value="negative">Finding when words are MISSING (negative match)</option>
+            <option value="positive">Finding when words are PRESENT</option>
+          </select>
+        </label>
+        <label>Description <textarea id="tplDesc" rows="2">Checks whether the response is missing important security headers.</textarea></label>
+        <label>Remediation <textarea id="tplFix" rows="2">Add the missing security headers at the server or CDN level.</textarea></label>
+      </form>
+      <div class="card">
+        <h3>Template YAML</h3>
+        <pre id="tplOut" class="code" tabindex="0"></pre>
+        <div class="row">
+          <button class="btn small primary" id="copyTpl" type="button">Copy YAML</button>
+          <button class="btn small" id="dlTpl" type="button">Download template</button>
+        </div>
+        <p class="note">Ready-made examples in this repo:
+          <a href="templates/missing-security-headers.yaml" download>missing-security-headers.yaml</a> ·
+          <a href="templates/exposed-git-config.yaml" download>exposed-git-config.yaml</a> ·
+          <a href="templates/exposed-env-file.yaml" download>exposed-env-file.yaml</a>.
+          Detection only — these templates read a response; they do not exploit, brute-force, or extract data.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="triage" class="section">
+    <h2>4 · Findings triage</h2>
+    <p class="sub">Paste Nuclei JSONL output (<code>-jsonl-export findings.jsonl</code>) or load the sample.
+    Everything runs in your browser — findings never leave your device.</p>
+    <div class="card">
+      <label>findings.jsonl
+        <textarea id="triageInput" rows="7" placeholder='{"template-id":"...","info":{"name":"...","severity":"high"},"host":"https://app.example.com","matched-at":"https://app.example.com/login"}'></textarea>
+      </label>
+      <div class="row">
+        <button class="btn primary small" id="triageRun" type="button">Analyse findings</button>
+        <button class="btn small" id="triageSample" type="button">Load sample data</button>
+        <label class="btn small file-btn">Open .jsonl file <input id="triageFile" type="file" accept=".jsonl,.json,.txt" hidden></label>
+        <button class="btn small" id="triageCsv" type="button" disabled>Export CSV</button>
+        <button class="btn small" id="triageMd" type="button" disabled>Export Markdown</button>
+      </div>
+      <div id="triageStats" class="stats" aria-live="polite"></div>
+      <div class="table-wrap"><table id="triageTable">
+        <thead><tr><th>Priority</th><th>Severity</th><th>Finding</th><th>Host</th><th>Matched at</th><th>Template</th></tr></thead>
+        <tbody><tr><td colspan="6" class="muted">No findings yet. Load the sample to see how triage works.</td></tr></tbody>
+      </table></div>
+      <p class="note">Duplicates (same template + same matched URL) are removed. Priority score =
+      severity weight + exposure hints; it is a sorting helper, not a CVSS score. Always verify by hand.</p>
+    </div>
+  </section>
+
+  <section id="report" class="section">
+    <h2>5 · Bug bounty report builder</h2>
+    <p class="sub">A good report gets paid. A vague report gets closed as informative. Fill this in and download clean Markdown.</p>
+    <div class="grid two">
+      <form id="repForm" class="card" autocomplete="off">
+        <label>Title <input id="repTitle" type="text" placeholder="Stored XSS in profile bio on app.example.com"></label>
+        <div class="grid two tight">
+          <label>Severity
+            <select id="repSeverity"><option>Informational</option><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select>
+          </label>
+          <label>Asset <input id="repAsset" type="text" placeholder="https://app.example.com/profile"></label>
+        </div>
+        <label>Summary (what is wrong, in 2–3 sentences) <textarea id="repSummary" rows="3"></textarea></label>
+        <label>Steps to reproduce (one step per line) <textarea id="repSteps" rows="5" placeholder="1. Log in as a normal user&#10;2. Open Profile → Edit bio&#10;3. Save the payload below&#10;4. Visit the public profile"></textarea></label>
+        <label>Proof (request / response / screenshot notes — redact secrets) <textarea id="repProof" rows="4"></textarea></label>
+        <label>Impact (what can an attacker really do?) <textarea id="repImpact" rows="3"></textarea></label>
+        <label>Suggested fix <textarea id="repFix" rows="2"></textarea></label>
+      </form>
+      <div class="card">
+        <h3>Report preview</h3>
+        <pre id="repOut" class="code tall" tabindex="0"></pre>
+        <div class="row">
+          <button class="btn small primary" id="copyRep" type="button">Copy report</button>
+          <button class="btn small" id="dlRep" type="button">Download .md</button>
+        </div>
+        <p class="note">Before submitting: remove cookies, tokens, other users' data, and anything out of scope.
+        One bug per report. Never exaggerate impact you did not prove.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="learn" class="section">
+    <h2>6 · Learn Nuclei, step by step</h2>
+    <p class="sub">Tick lessons as you finish them. Progress is saved in your browser only.</p>
+    <div class="card">
+      <div class="progress-wrap"><div id="learnBar" class="progress"></div></div>
+      <p id="learnText" class="note"></p>
+      <ol id="learnList" class="learn"></ol>
+    </div>
+    <div class="grid three">
+      <div class="card"><h3>Practice safely</h3><p>Use labs made for hacking: your own local apps, CTFs, and deliberately
+      vulnerable practice targets you run yourself. Never “practice” on a real site without a program.</p></div>
+      <div class="card"><h3>Read templates</h3><p>The community template library is the best textbook. Pick one CVE template,
+      read its YAML, and understand every matcher before you run it.</p></div>
+      <div class="card"><h3>Write templates</h3><p>Found a bug by hand? Turn it into a template. That is how hunters scale —
+      and how the community rewards contributors.</p></div>
+    </div>
+  </section>
+
+  <section id="kaggle" class="section">
+    <h2>7 · Kaggle: analyse findings like a data scientist</h2>
+    <p class="sub">Honest split of work: <strong>scanning runs on your machine/VPS</strong> (your IP, your responsibility,
+    your scope). <strong>Kaggle analyses the results</strong> — severity trends, duplicate hunting, host risk ranking,
+    and charts for your report. Do not scan targets from Kaggle; that abuses their platform and hides your identity from the program.</p>
+    <div class="grid two">
+      <div class="card">
+        <h3>Download the Kaggle pack</h3>
+        <ul class="tight-list">
+          <li><a href="kaggle/nuclei-findings-analysis.ipynb" download>nuclei-findings-analysis.ipynb</a> — ready notebook: load JSONL → clean → dedupe → severity charts → host risk table → export CSV.</li>
+          <li><a href="kaggle/analyze_findings.py" download>analyze_findings.py</a> — same logic as a plain Python script (works anywhere).</li>
+          <li><a href="downloads/sample-findings.jsonl" download>sample-findings.jsonl</a> — safe sample data to test with.</li>
+        </ul>
+        <h3>How to run it</h3>
+        <ol class="tight-list">
+          <li>Kaggle → New Notebook → upload the .ipynb.</li>
+          <li>Upload your <code>findings.jsonl</code> as notebook input (or use the sample).</li>
+          <li>Run all cells. Download <code>findings_ranked.csv</code>.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>What the analysis gives you</h3>
+        <ul class="tight-list">
+          <li>Severity counts and a chart for stakeholders.</li>
+          <li>Duplicate removal (same template + URL).</li>
+          <li>Host risk ranking: which host needs fixing first.</li>
+          <li>Template frequency: which checks keep firing across scans.</li>
+          <li>A priority score per finding to plan manual verification.</li>
+        </ul>
+        <pre class="code">python analyze_findings.py findings.jsonl
+# → findings_ranked.csv + summary in terminal</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="n8n" class="section">
+    <h2>8 · n8n automation</h2>
+    <p class="sub">Self-hosted n8n on your own VPS runs the boring loop: scheduled re-scan of <em>your</em> in-scope targets →
+    parse JSONL → alert only on new high/critical findings → log everything.</p>
+    <div class="grid two">
+      <div class="card">
+        <h3>Download workflows</h3>
+        <ul class="tight-list">
+          <li><a href="n8n/nuclei-scheduled-rescan.json" download>nuclei-scheduled-rescan.json</a> — weekly schedule → scope gate → run Nuclei (Execute Command) → parse → IF high/critical → alert + log.</li>
+          <li><a href="n8n/findings-intake-webhook.json" download>findings-intake-webhook.json</a> — webhook receives findings JSON → dedupe note → severity routing → alert.</li>
+        </ul>
+        <h3>Import steps</h3>
+        <ol class="tight-list">
+          <li>n8n → Workflows → Import from File → choose the JSON.</li>
+          <li>Edit the “Scope gate” node: your targets file + program reference.</li>
+          <li>Add your own alert credentials (Telegram/Slack/email) in n8n — none are included here.</li>
+          <li>Test with the sample findings first. Then activate.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Automation architecture</h3>
+        <ol class="flow small">
+          <li><span>Schedule</span>Weekly, low-traffic hour, polite rate limit.</li>
+          <li><span>Scope gate</span>Workflow stops if scope file is missing or expired.</li>
+          <li><span>Nuclei</span>Runs on your VPS with the safe config from this site.</li>
+          <li><span>Parse + dedupe</span>Compare with last run; only new findings alert.</li>
+          <li><span>Alert + log</span>High/critical → instant alert. Everything → sheet/DB log.</li>
+        </ol>
+        <p class="warn">Automation does not remove responsibility. If the scope changes, update the gate first — then re-enable.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules" class="section">
+    <h2>Rules of the lab</h2>
+    <div class="grid three">
+      <div class="card rule"><h3>✓ Always</h3><ul class="tight-list">
+        <li>Written scope before any request.</li><li>Slow, polite rate limits.</li>
+        <li>Verify findings by hand.</li><li>Redact secrets in reports.</li>
+        <li>Stop and report if you touch private data.</li></ul></div>
+      <div class="card rule"><h3>✕ Never</h3><ul class="tight-list">
+        <li>Scan sites with no program or permission.</li><li>DoS, brute-force, or social engineering.</li>
+        <li>Download other users' data “as proof”.</li><li>Hide behind Kaggle/cloud IPs to scan.</li>
+        <li>Exaggerate impact you did not prove.</li></ul></div>
+      <div class="card rule"><h3>Credits</h3><p>Nuclei is open source (MIT) by ProjectDiscovery and thousands of community
+        template authors: <a href="https://github.com/projectdiscovery/nuclei" target="_blank" rel="noopener">github.com/projectdiscovery/nuclei</a>.
+        This lab is an independent learning tool by <strong>Dipesh Karki, Nepal</strong> — not affiliated with ProjectDiscovery.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>ScopeGuard Lab · Built by Dipesh Karki from Nepal · Authorized testing only ·
+  <a href="https://github.com/projectdiscovery/nuclei" target="_blank" rel="noopener">Nuclei on GitHub</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# ScopeGuard Lab — safe Nuclei config (authorized targets only)
+# Run: nuclei -config nuclei-safe-config.yaml -list targets.txt
+rate-limit: 30
+concurrency: 10
+bulk-size: 10
+timeout: 10
+retries: 1
+exclude-tags: dos,fuzz,intrusive,bruteforce
+no-interactsh: true
+host-backoff: true
+jsonl-export: findings.jsonl
+markdown-export: report-md

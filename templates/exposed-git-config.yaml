@@ -1,0 +1,28 @@
+id: exposed-git-config
+
+info:
+  name: "Exposed .git/config"
+  author: dipeshkarki
+  severity: medium
+  description: "Checks whether the .git/config file is publicly readable, which can leak repository details."
+  remediation: "Block access to .git paths at the web server and remove the .git folder from the web root."
+  tags: exposure,misconfig,scopeguard
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/config"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "[core]"
+          - "repositoryformatversion"
+        condition: or
+
+# Detection only. Authorized targets only.

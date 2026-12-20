@@ -1,0 +1,147 @@
+{
+  "name": "ScopeGuard \u2014 Findings intake webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scopeguard-findings",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "findings-webhook",
+      "name": "Findings webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $input.first().json.body || $input.first().json;\nreturn [{ json: {\n  template: o['template-id'] || o.template || 'unknown',\n  name: o.info?.name || o.name || 'Unnamed finding',\n  severity: String(o.info?.severity || o.severity || 'unknown').toLowerCase(),\n  host: o.host || '', matchedAt: o['matched-at'] || o.matchedAt || ''\n} }];"
+      },
+      "id": "normalise-finding",
+      "name": "Normalise finding",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "leftValue": "={{$json.severity}}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{$json.severity}}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "high-or-critical?",
+      "name": "High or critical?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/your-alert-webhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'New ' + $json.severity + ' finding: ' + $json.name + ' at ' + $json.matchedAt }) }}",
+        "options": {}
+      },
+      "id": "alert-(add-your-credentials)",
+      "name": "Alert (add your credentials)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "log-only",
+      "name": "Log only",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        900,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Findings webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise finding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise finding": {
+      "main": [
+        [
+          {
+            "node": "High or critical?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High or critical?": {
+      "main": [
+        [
+          {
+            "node": "Alert (add your credentials)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

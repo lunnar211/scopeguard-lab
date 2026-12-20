@@ -1,0 +1,203 @@
+{
+  "name": "ScopeGuard \u2014 Nuclei scheduled re-scan (authorized only)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 3
+            }
+          ]
+        }
+      },
+      "id": "weekly-schedule",
+      "name": "Weekly schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SCOPE GATE \u2014 authorized targets only.\n// Edit these two values. Workflow stops if they are empty.\nconst scope = {\n  program: '',            // e.g. 'ExampleCorp public bug bounty'\n  targetsFile: '/opt/scopeguard/targets.txt',\n  configFile: '/opt/scopeguard/nuclei-safe-config.yaml',\n  scopeExpires: ''        // e.g. '2027-01-31' \u2014 re-check program rules before this date\n};\nif (!scope.program) throw new Error('Scope gate: set the program/permission reference first.');\nif (scope.scopeExpires && new Date() > new Date(scope.scopeExpires)) throw new Error('Scope gate: scope review expired. Re-read program rules, then update the date.');\nreturn [{ json: scope }];"
+      },
+      "id": "scope-gate-(edit-me)",
+      "name": "Scope gate (EDIT ME)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "=nuclei -config {{$json.configFile}} -list {{$json.targetsFile}} -jsonl-export /opt/scopeguard/findings.jsonl -silent || true"
+      },
+      "id": "run-nuclei-(safe-config)",
+      "name": "Run Nuclei (safe config)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = '/opt/scopeguard/findings.jsonl';\nconst seenPath = '/opt/scopeguard/seen.json';\nlet seen = [];\ntry { seen = JSON.parse(fs.readFileSync(seenPath, 'utf8')); } catch {}\nconst lines = fs.existsSync(path) ? fs.readFileSync(path, 'utf8').split('\\n').filter(Boolean) : [];\nconst fresh = [];\nfor (const line of lines) {\n  try {\n    const o = JSON.parse(line);\n    const key = (o['template-id'] || '') + '|' + (o['matched-at'] || '');\n    if (!seen.includes(key)) { seen.push(key); fresh.push({ json: {\n      template: o['template-id'], name: o.info?.name, severity: o.info?.severity,\n      host: o.host, matchedAt: o['matched-at'] } }); }\n  } catch {}\n}\nfs.writeFileSync(seenPath, JSON.stringify(seen));\nreturn fresh.length ? fresh : [{ json: { severity: 'none', name: 'No new findings' } }];"
+      },
+      "id": "parse-findings",
+      "name": "Parse findings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "leftValue": "={{$json.severity}}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{$json.severity}}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "high-or-critical?",
+      "name": "High or critical?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/your-alert-webhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'New ' + $json.severity + ' finding: ' + $json.name + ' at ' + $json.matchedAt + ' \u2014 verify by hand before reporting.' }) }}",
+        "options": {}
+      },
+      "id": "alert-(add-your-credentials)",
+      "name": "Alert (add your credentials)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "log-only",
+      "name": "Log only",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly schedule": {
+      "main": [
+        [
+          {
+            "node": "Scope gate (EDIT ME)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scope gate (EDIT ME)": {
+      "main": [
+        [
+          {
+            "node": "Run Nuclei (safe config)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Nuclei (safe config)": {
+      "main": [
+        [
+          {
+            "node": "Parse findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse findings": {
+      "main": [
+        [
+          {
+            "node": "High or critical?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High or critical?": {
+      "main": [
+        [
+          {
+            "node": "Alert (add your credentials)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

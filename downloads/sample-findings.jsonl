@@ -1,0 +1,6 @@
+{"template-id": "exposed-env-file", "info": {"name": "Exposed .env File", "severity": "high"}, "host": "https://app.example.com", "matched-at": "https://app.example.com/.env"}
+{"template-id": "exposed-env-file", "info": {"name": "Exposed .env File", "severity": "high"}, "host": "https://app.example.com", "matched-at": "https://app.example.com/.env"}
+{"template-id": "missing-security-headers", "info": {"name": "Missing Security Headers", "severity": "low"}, "host": "https://app.example.com", "matched-at": "https://app.example.com/"}
+{"template-id": "tls-version", "info": {"name": "TLS Version Detection", "severity": "info"}, "host": "https://api.example.com", "matched-at": "https://api.example.com"}
+{"template-id": "cve-2021-example", "info": {"name": "Example CVE Check", "severity": "critical"}, "host": "https://api.example.com", "matched-at": "https://api.example.com/login"}
+{"template-id": "exposed-git-config", "info": {"name": "Exposed .git/config", "severity": "medium"}, "host": "https://www.example.com", "matched-at": "https://www.example.com/.git/config"}
