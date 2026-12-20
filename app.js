@@ -1,4 +1,4 @@
-import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig } from './lib.js';
+import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig, ownAuditReport, ownAuditScore } from './lib.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function download(name, text, type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
@@ -116,3 +116,26 @@ $('aiRun').onclick=async()=>{$('aiOut').textContent='Running…';try{$('aiOut').
 $('aiTest').onclick=async()=>{$('aiKeyOut').textContent='Testing…';try{const out=await runAi('chat','Reply with: ScopeGuard AI ready. Authorized testing only.');$('aiKeyOut').textContent='✅ '+out.slice(0,300);}catch(e){$('aiKeyOut').textContent='❌ '+e.message;}};
 $('aiCopy').onclick=()=>navigator.clipboard.writeText($('aiOut').textContent);
 $('aiDownload').onclick=()=>download('scopeguard-ai-output.md',$('aiOut').textContent);
+
+// --- Own-site safe audit ---
+let oaReport='';
+$('oaRun').onclick=async()=>{
+  if(!$('oaOwn').checked){$('oaOut').textContent='⛔ Tick ownership/permission first. Only audit sites you own or have written permission for.';return;}
+  const urls=$('oaSites').value.split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
+  if(!urls.length){$('oaOut').textContent='Add at least one site URL.';return;}
+  $('oaOut').textContent='Running safe checks…'; const rows=[];
+  for(const u of urls){
+    const url=/^https?:\/\//i.test(u)?u:'https://'+u; const r={name:url,url,status:0,missing:[],paths:{},secretPatterns:0};
+    try{const res=await fetch(url,{method:'GET',mode:'cors'});r.status=res.status;
+      const need=['content-security-policy','strict-transport-security','x-content-type-options','x-frame-options','referrer-policy','permissions-policy'];
+      r.missing=need.filter(h=>!res.headers.get(h)&&!(h==='content-security-policy'&&res.headers.get('content-security-policy-report-only')));
+      const txt=(await res.text()).slice(0,400000);
+      r.secretPatterns=[/sk-[A-Za-z0-9]{20,}/,/gsk_[A-Za-z0-9]{20,}/,/AIza[A-Za-z0-9_-]{20,}/,/-----BEGIN (RSA |EC )?PRIVATE KEY-----/].filter(p=>p.test(txt)).length;
+    }catch(e){r.status=0;r.missing=['(browser CORS blocked header read — verify server-side)'];}
+    for(const path of ['/.env','/.git/config','/admin']){try{const h=await fetch(url.replace(/\/$/,'')+path,{method:'HEAD',mode:'cors'});r.paths[path]=h.status;}catch(e){r.paths[path]='CORS';}}
+    rows.push(r);
+  }
+  oaReport=ownAuditReport(rows,new Date().toISOString().slice(0,10));
+  $('oaOut').textContent=oaReport; $('oaDl').disabled=false;
+};
+$('oaDl').onclick=()=>download('own-site-bug-report.md',oaReport);

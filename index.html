@@ -93,5 +93,11 @@
 <textarea id="repProof" rows="3" placeholder="Proof (redact secrets)"></textarea><textarea id="repImpact" rows="3" placeholder="Proven impact"></textarea>
 <textarea id="repFix" rows="2" placeholder="Suggested fix"></textarea></form>
 <div class="card"><pre id="repOut" class="out tall"></pre><div class="row"><button class="btn small primary" id="copyRep">Copy</button><button class="btn small" id="dlRep">Download .md</button></div></div></div></section>
+<section id="ownaudit"><h2>9 · Own-site safe audit + bug report</h2><div class="grid2">
+<div class="card"><label>Your own sites, one URL per line<textarea id="oaSites" rows="6" placeholder="https://my-site.vercel.app&#10;https://my-other-site.example.com"></textarea></label>
+<label class="check"><input type="checkbox" id="oaOwn"> These are my own sites / I have written permission</label>
+<div class="row"><button class="btn primary small" id="oaRun">Run safe checks</button><button class="btn small" id="oaDl" disabled>Download bug report .md</button></div>
+<p class="note">Safe only: homepage status + HEAD /.env, /.git/config, /admin. No attacks, payloads or brute force. Browser CORS may hide headers/status for some sites — then use the report template with server-side results.</p></div>
+<div class="card"><pre id="oaOut" class="out tall">Tick ownership, add your sites, run safe checks. Bug report appears here.</pre></div></div></section>
 </main><footer>ScopeGuard Power · Dipesh Karki, Nepal · Authorized testing only · Nuclei by ProjectDiscovery (MIT), independent tool</footer>
 <script type="module" src="app.js"></script></body></html>

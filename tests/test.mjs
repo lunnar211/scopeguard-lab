@@ -61,3 +61,7 @@ ok(aiProviderConfig('groq','').base.includes('api.groq.com'),'groq preset');
 ok(aiProviderConfig('gemini','').kind==='gemini','gemini preset');
 ok(AI_SYSTEM.includes('Refuse unauthorized hacking'),'ai guardrail');
 console.log('AI PASS');
+import { ownAuditReport, ownAuditScore } from '../lib.js';
+ok(ownAuditScore({status:200,missing:[],paths:{'/.env':404,'/.git/config':404},secretPatterns:0})===100,'own audit perfect score');
+ok(ownAuditReport([{name:'x',url:'https://x.example',status:200,missing:['x-frame-options'],paths:{'/.env':404,'/.git/config':404,'/admin':404},secretPatterns:0}],'2026-12-20').includes('add headers'),'own audit bug report');
+console.log('OWN-AUDIT PASS');

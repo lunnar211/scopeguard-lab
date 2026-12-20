@@ -217,3 +217,31 @@ export function aiProviderConfig(provider, model, customBase=''){
   const c=presets[p]||presets.groq;
   return {...c,provider:p,model:String(model||'').trim()||c.model};
 }
+
+// --- Own-site safe audit (authorized only, non-destructive) ---
+export function ownAuditScore(r){
+  let s=100; if(r.status!==200)s-=40;
+  s-=(r.missing||[]).length*4;
+  if(r.secretPatterns)s-=30;
+  if(r.paths&&((r.paths['/.env']===200)||(r.paths['/.git/config']===200)))s-=40;
+  return Math.max(0,s);
+}
+export function ownAuditReport(rows,dateStr){
+  const lines=[`# Own-Site Safe Security Audit — ${dateStr}`,'','Authorized owner audit. Safe checks only: homepage status/headers, HEAD /.env, /.git/config, /admin, secret-pattern scan of homepage HTML. No exploitation, brute force, payloads or destructive attacks.',''];
+  const live=rows.filter(r=>r.status===200).length;
+  lines.push(`- Sites checked: ${rows.length} · Live (200): ${live} · Secret patterns found: ${rows.reduce((a,r)=>a+(r.secretPatterns||0),0)}`,'');
+  lines.push('| Site | Status | Score | Missing headers | /.env | /.git/config | /admin |','|---|---|---|---|---|---|---|');
+  for(const r of rows)lines.push(`| ${r.name||r.url} | ${r.status||'error'} | ${ownAuditScore(r)}/100 | ${(r.missing||[]).join(', ')||'none'} | ${r.paths?.['/.env']??'-'} | ${r.paths?.['/.git/config']??'-'} | ${r.paths?.['/admin']??'-'} |`);
+  lines.push('','## Bugs / fixes (priority)','');
+  let n=0;
+  for(const r of rows){
+    if(r.status!==200)lines.push(`${++n}. **${r.name||r.url}** — homepage not 200 (${r.status||'error'}). Check deploy/DNS.`);
+    if(r.secretPatterns)lines.push(`${++n}. **${r.name||r.url}** — secret-like pattern in homepage HTML. Rotate that key and remove from client code.`);
+    if(r.paths&&r.paths['/.env']===200)lines.push(`${++n}. **${r.name||r.url}** — /.env reachable. Block it at host and rotate secrets.`);
+    if(r.paths&&r.paths['/.git/config']===200)lines.push(`${++n}. **${r.name||r.url}** — /.git/config reachable. Block .git at host.`);
+    if((r.missing||[]).length)lines.push(`${++n}. **${r.name||r.url}** — add headers: ${r.missing.join(', ')} (vercel.json / host config; GitHub Pages cannot set most headers).`);
+  }
+  if(!n)lines.push('No bugs found in these safe checks. Keep headers enforced and re-audit after deploys.');
+  lines.push('','## Honest limits','Homepage + 3 HEAD paths only. Auth flows, API routes, rate limits and dependencies need a deeper authorized pass (login test account + npm audit per repo). Scores are configuration/exposure scores, not a full pentest.');
+  return lines.join('\n');
+}
