@@ -9,7 +9,9 @@ Golden rule: own systems, written permission, official bug bounty scope, or CTF 
 - JWT decoder (alg=none / expiry warnings), URL analyzer, security-header checker
 - Hash identifier (identify only, no cracking), Base64/URL encoder-decoder
 - CVSS 3.1 calculator, Nuclei template generator, report builder
-- Findings lab: Web Worker JSONL parsing, dedupe, ranking, new/fixed diff, CSV/JSON export
+- Findings lab: JSONL parsing, dedupe, ranking, new/fixed diff, CSV/JSON export
+- AI Security Assistant: optional user API key (Groq/OpenAI/OpenRouter/Gemini/custom OpenAI-compatible), sessionStorage-only in browser tab, secret-redacted prompts, authorized-only triage/report/template/test-plan/explain; local fallback without key
+- Built-in Nuclei templates: exposed .env, exposed .git config, missing security headers
 
 ## Backend stack
 - **Supabase**: `supabase/schema.txt` — programs/assets/scans/findings/audit_log,
@@ -32,8 +34,7 @@ Golden rule: own systems, written permission, official bug bounty scope, or CTF 
 - Website never scans arbitrary targets. Public scanning services are abuse-prone
   and Nuclei docs warn against running it as a service.
 - Supabase/Kaggle/n8n need your own accounts/VPS and credentials.
-- Existing ScopeGuard GitHub Pages site stays live; this v2 pack is ready to deploy
-  once the old repo execution-risk flag is cleared by owner approval.
+- Live on GitHub Pages and Vercel. AI key is user-supplied and browser-only; no owner key is embedded.
 
 ## Test
 ```bash

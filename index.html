@@ -3,13 +3,13 @@
 <meta name="description" content="Authorized-only bug bounty lab: scope gate, direct local security tools, Nuclei builder, fast findings triage, Supabase, Kaggle and n8n packs. By Dipesh Karki, Nepal.">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><a class="brand" href="#top">🛡️ <span>ScopeGuard Power<small>Authorized ethical hacking · Bug bounty · Nuclei</small></span></a>
-<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#report">Report</a></nav></header>
+<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#ai">AI Assistant</a><a href="#report">Report</a></nav></header>
 <main id="top">
 <section class="hero"><div><p class="kick">Permission first. Power second.</p><h1>Direct tools online.<br>Scanning only where you are allowed.</h1>
 <p class="lead">Fast local tools run instantly in your browser: scope gate, JWT, URL, headers, hash, encoder, CVSS, template builder and findings triage. Nuclei scans run on <b>your</b> machine/VPS inside written scope — never as a public “hack any site” service.</p>
 <div class="row"><a class="btn primary" href="#scope">1 · Pass scope gate</a><a class="btn" href="#tools">2 · Use direct tools</a><a class="btn" href="#findings">3 · Triage findings</a></div>
 <ul><li>✅ Own systems, written permission, official bounty scope, CTF labs</li><li>⛔ No permission = command builder stays locked</li><li>⚡ Worker-powered JSONL parsing, dedupe, diff and ranking</li></ul></div>
-<aside class="card"><h2>Power stack</h2><ol class="flow"><li><b>Browser</b> instant local analysis, no upload</li><li><b>Your VPS</b> Nuclei + n8n scheduled re-scan</li><li><b>Supabase</b> programs, assets, scans, findings, audit (RLS)</li><li><b>Kaggle</b> findings analysis, charts, host risk</li><li><b>Report</b> CVSS + clean Markdown</li></ol><p class="warn">Automation does not remove responsibility. Scope changes → stop, update gate, then resume.</p></aside></section>
+<aside class="card"><h2>Power stack</h2><ol class="flow"><li><b>Browser</b> instant local analysis, no upload</li><li><b>Your VPS</b> Nuclei + n8n scheduled re-scan</li><li><b>Supabase</b> programs, assets, scans, findings, audit (RLS)</li><li><b>Kaggle</b> findings analysis, charts, host risk</li><li><b>AI</b> your own API key, browser-only, redacted prompts</li><li><b>Report</b> CVSS + clean Markdown</li></ol><p class="warn">Automation does not remove responsibility. Scope changes → stop, update gate, then resume.</p></aside></section>
 
 <section id="scope"><h2>1 · Scope gate (unlocks Nuclei builder)</h2><div class="grid2">
 <form id="scopeForm" class="card"><label>Targets, one host/URL per line<textarea id="targets" rows="5" placeholder="app.example.com&#10;https://api.example.com"></textarea></label>
@@ -42,7 +42,7 @@
 <label class="check"><input type="checkbox" id="newOnly"> New templates only</label>
 <p class="note">Always: host back-off, no interactsh, intrusive/dos/fuzz/bruteforce tags excluded, JSONL export.</p></form>
 <div class="card"><h3>Command for your machine/VPS</h3><pre id="cmdOut" class="out tall">Pass the scope gate first.</pre>
-<div class="row"><button class="btn small primary" id="copyCmd" disabled>Copy command</button><a class="btn small" href="downloads/nuclei-safe-config.yaml" download>Safe config</a></div>
+<div class="row"><button class="btn small primary" id="copyCmd" disabled>Copy command</button><a class="btn small" href="downloads/nuclei-safe-config.yaml" download>Safe config</a> <a class="btn small" href="templates/exposed-env-file.yaml" download>.env template</a> <a class="btn small" href="templates/exposed-git-config.yaml" download>.git template</a> <a class="btn small" href="templates/missing-security-headers.yaml" download>Headers template</a></div>
 <h3>Template studio</h3><div class="grid2 tight"><input id="tplId" value="my-detection-check"><input id="tplPath" value="/"><input id="tplWords" placeholder="words, comma separated"><select id="tplLogic"><option value="positive">Finding when present</option><option value="negative">Finding when missing</option></select></div>
 <button class="btn small" id="tplBtn">Generate YAML</button> <button class="btn small" id="dlTpl">Download YAML</button><pre id="tplOut" class="out"></pre></div></div></section>
 
@@ -71,7 +71,22 @@
 <div class="card"><h3>Fast workflow</h3><ol><li>Scope gate → targets.txt + scope.json</li><li>VPS cron/n8n → Nuclei polite preset</li><li>JSONL → Findings lab diff</li><li>New high/critical → alert</li><li>Supabase log + Kaggle weekly analysis</li></ol></div>
 </div></section>
 
-<section id="report"><h2>7 · Report builder</h2><div class="grid2">
+<section id="ai"><h2>7 · AI Security Assistant <span class="badge open">Your key · browser-only</span></h2><div class="grid2">
+<div class="card"><h3>Connect your AI API key (optional)</h3>
+<label>Provider<select id="aiProvider"><option value="groq">Groq</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option><option value="gemini">Google Gemini</option><option value="custom">Custom OpenAI-compatible</option></select></label>
+<label>Model<input id="aiModel" placeholder="Leave blank for provider default"></label>
+<label id="aiBaseWrap" hidden>Custom base URL<input id="aiBase" placeholder="https://your-provider.example/v1"></label>
+<label>API key<input id="aiKey" type="password" autocomplete="off" placeholder="Paste your own key — never sent to ScopeGuard server"></label>
+<div class="row"><button class="btn small primary" id="aiSave">Save for this tab session</button><button class="btn small" id="aiClear">Clear key</button><button class="btn small" id="aiTest">Test AI</button></div>
+<p class="warn">Key is kept only in sessionStorage for this tab, cleared when tab closes. Prompts are secret-redacted before sending. No key? Local safe fallback still works.</p><pre id="aiKeyOut" class="out"></pre></div>
+<div class="card"><h3>Advanced authorized AI features</h3>
+<label>Task<select id="aiTask"><option value="triage">AI findings triage + false-positive check</option><option value="report">AI report improver</option><option value="template">AI Nuclei template drafter</option><option value="plan">AI safe test plan</option><option value="explain">Explain tool output</option><option value="chat">Ask AI security question</option></select></label>
+<label>Context / question<textarea id="aiContext" rows="7" placeholder="Paste findings, report draft, template idea, tool output, or question. Secrets are redacted before AI send."></textarea></label>
+<div class="row"><button class="btn small" id="aiUseFindings">Use findings</button><button class="btn small" id="aiUseReport">Use report</button><button class="btn small" id="aiUseTemplate">Use template</button><button class="btn primary small" id="aiRun">Run AI</button></div>
+<pre id="aiOut" class="out tall">Authorized-only AI: triage, report, template, test plan, explain. It will not help hack unauthorized targets.</pre>
+<div class="row"><button class="btn small" id="aiCopy">Copy AI output</button><button class="btn small" id="aiDownload">Download .md</button></div></div></div></section>
+
+<section id="report"><h2>8 · Report builder</h2><div class="grid2">
 <form id="repForm" class="card"><input id="repTitle" placeholder="Title"><input id="repAsset" placeholder="Asset URL">
 <select id="repSeverity"><option>Informational</option><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select>
 <textarea id="repSummary" rows="3" placeholder="Summary"></textarea><textarea id="repSteps" rows="5" placeholder="Steps, one per line"></textarea>

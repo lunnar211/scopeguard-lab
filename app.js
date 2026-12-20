@@ -1,4 +1,4 @@
-import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown } from './lib.js';
+import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig } from './lib.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function download(name, text, type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
@@ -81,3 +81,38 @@ function updateReport(){$('repOut').textContent=reportMarkdown({title:$('repTitl
 document.querySelectorAll('#repForm input,#repForm textarea,#repForm select').forEach(el=>el.addEventListener('input',updateReport));updateReport();
 $('copyRep').onclick=()=>navigator.clipboard.writeText($('repOut').textContent);
 $('dlRep').onclick=()=>download('bug-bounty-report.md',$('repOut').textContent);
+
+
+// AI assistant — user's own key, sessionStorage only, redacted prompts
+const aiLoad=()=>{try{const a=JSON.parse(sessionStorage.getItem('scopeguard-ai')||'{}');if(a.provider)$('aiProvider').value=a.provider;$('aiModel').value=a.model||'';$('aiBase').value=a.base||'';$('aiKey').value=a.key||'';$('aiBaseWrap').hidden=$('aiProvider').value!=='custom';if(a.key)$('aiKeyOut').textContent='Key loaded for this tab session only.';}catch{}};
+aiLoad();
+$('aiProvider').onchange=()=>{$('aiBaseWrap').hidden=$('aiProvider').value!=='custom';};
+$('aiSave').onclick=()=>{sessionStorage.setItem('scopeguard-ai',JSON.stringify({provider:$('aiProvider').value,model:$('aiModel').value.trim(),base:$('aiBase').value.trim(),key:$('aiKey').value.trim()}));$('aiKeyOut').textContent=$('aiKey').value.trim()?'✅ Saved for this tab session only. Clear it anytime.':'Saved provider/model. No key — local fallback will run.';};
+$('aiClear').onclick=()=>{sessionStorage.removeItem('scopeguard-ai');$('aiKey').value='';$('aiKeyOut').textContent='Key cleared from this browser tab.';};
+$('aiUseFindings').onclick=()=>{$('aiTask').value='triage';$('aiContext').value=ranked.length?JSON.stringify(ranked.slice(0,50),null,2):$('findIn').value;};
+$('aiUseReport').onclick=()=>{$('aiTask').value='report';$('aiContext').value=$('repOut').textContent;};
+$('aiUseTemplate').onclick=()=>{$('aiTask').value='template';$('aiContext').value=tplText||`Template id ${$('tplId').value}, path ${$('tplPath').value}, words ${$('tplWords').value}`;};
+async function runAi(task,context){
+  const key=$('aiKey').value.trim();
+  const scopeNote=scopeOk?`Authorized scope passed for: ${scopeData.targets.join(', ')}. Basis: ${scopeData.basis}. Reference: ${scopeData.reference}.`:'Scope gate not passed in this session. Give general/defensive guidance only unless user confirms authorization.';
+  const prompt=buildAiPrompt(task,scopeNote+'\n\n'+context);
+  if(!key) return localAiFallback(task,context);
+  const cfg=aiProviderConfig($('aiProvider').value,$('aiModel').value,$('aiBase').value);
+  if(!cfg.base||!/^https:\/\//i.test(cfg.base)) throw new Error('Custom provider needs an https:// base URL.');
+  if(!cfg.model) throw new Error('Add a model name for custom provider.');
+  let res,data;
+  if(cfg.kind==='gemini'){
+    res=await fetch(`${cfg.base}/models/${encodeURIComponent(cfg.model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:AI_SYSTEM}]},contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1800}})});
+    data=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(data.error?.message||`AI HTTP ${res.status}`);
+    return data.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||'AI returned empty response.';
+  }
+  res=await fetch(`${cfg.base}/chat/completions`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},body:JSON.stringify({model:cfg.model,temperature:0.2,max_tokens:1800,messages:[{role:'system',content:AI_SYSTEM},{role:'user',content:prompt}]})});
+  data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error?.message||`AI HTTP ${res.status}`);
+  return data.choices?.[0]?.message?.content||'AI returned empty response.';
+}
+$('aiRun').onclick=async()=>{$('aiOut').textContent='Running…';try{$('aiOut').textContent=await runAi($('aiTask').value,$('aiContext').value);}catch(e){$('aiOut').textContent='❌ AI error: '+e.message+'\nCheck key/model/provider CORS. Local fallback:\n\n'+localAiFallback($('aiTask').value,$('aiContext').value);}};
+$('aiTest').onclick=async()=>{$('aiKeyOut').textContent='Testing…';try{const out=await runAi('chat','Reply with: ScopeGuard AI ready. Authorized testing only.');$('aiKeyOut').textContent='✅ '+out.slice(0,300);}catch(e){$('aiKeyOut').textContent='❌ '+e.message;}};
+$('aiCopy').onclick=()=>navigator.clipboard.writeText($('aiOut').textContent);
+$('aiDownload').onclick=()=>download('scopeguard-ai-output.md',$('aiOut').textContent);

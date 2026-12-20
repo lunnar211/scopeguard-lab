@@ -176,3 +176,44 @@ export function reportMarkdown(r) {
   const steps = String(r.steps || '').split(/\r?\n/).filter(Boolean).map((s, i) => `${i + 1}. ${s.replace(/^\d+\.\s*/, '')}`).join('\n');
   return `# ${r.title || 'Security finding'}\n\n**Severity:** ${r.severity || 'Medium'}  \n**Asset:** ${r.asset || ''}  \n**CVSS:** ${r.cvss || 'Not scored'}\n\n## Summary\n${r.summary || ''}\n\n## Steps to reproduce\n${steps}\n\n## Proof\n${r.proof || 'Redact cookies, tokens and other users data before submitting.'}\n\n## Impact\n${r.impact || ''}\n\n## Suggested fix\n${r.fix || ''}\n\n---\nTested only inside authorized scope. One bug per report. Impact stated only as proven.\n`;
 }
+
+// AI assistant helpers — key stays in browser; prompts are redacted before send.
+export function redactSecrets(text){
+  return String(text||'')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,'Bearer [REDACTED]')
+    .replace(/\b(sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g,'[REDACTED_KEY]')
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/g,'[REDACTED_JWT]')
+    .replace(/((?:api[_-]?key|password|passwd|secret|token|cookie)\s*[:=]\s*)[^\s,;]+/gi,'$1[REDACTED]')
+    .replace(/([?&](?:token|key|password|secret)=)[^&\s]+/gi,'$1[REDACTED]');
+}
+export const AI_SYSTEM = `You are ScopeGuard AI, an authorized-security assistant. Help only with own systems, written permission, official bug-bounty scope, CTF/lab targets, defensive remediation, safe manual verification, triage, CVSS, Nuclei detection templates and report writing. Refuse unauthorized hacking, credential attacks, malware, phishing, bypass/evasion, data theft and destructive testing. Never invent proof or impact. Prefer least-intrusive verification, rate limits, stop rules and redaction. If scope is unclear, ask for scope confirmation.`;
+export function buildAiPrompt(task, context=''){
+  const tasks={
+    triage:'Triage these authorized findings: prioritize, likely false positives, safe manual verification steps, severity sanity check, and next actions. Do not claim exploitation.',
+    report:'Improve this bug-bounty report: clarity, proven impact only, reproduction, remediation, and missing evidence checklist.',
+    template:'Draft a detection-only Nuclei template idea/YAML from this description. GET/HEAD only, no intrusive payloads, include matchers and false-positive notes.',
+    plan:'Create a safe authorized test plan: scope checks, rate limits, accounts needed, test cases, stop rules, evidence to collect.',
+    explain:'Explain this security tool output in simple language, risk, verification and fix.',
+    chat:'Answer this authorized security question safely and practically.'
+  };
+  return redactSecrets(`${tasks[task]||tasks.chat}\n\nContext:\n${String(context||'').slice(0,12000)}`);
+}
+export function localAiFallback(task, context=''){
+  const text=String(context||'');
+  if(task==='triage') return `Local triage (no API key):\n• Verify critical/high first, then exposed .env/.git/admin/login/API paths.\n• Check false positives: status-only matches, generic words, WAF/CDN pages, login redirects.\n• Manual proof: one polite request, screenshot/status, redact secrets, stop if private data appears.\n• Context received: ${text.length} chars. Add your own AI key for deeper analysis.`;
+  if(task==='report') return `Local report check (no API key):\n• One bug per report, exact asset, steps with your own accounts.\n• Impact = proven only. Remove cookies/tokens/private data.\n• Add CVSS, fix, and evidence checklist before submit.`;
+  if(task==='template') return `Local template guidance (no API key):\n• Detection-only GET/HEAD, unique word + status matcher, negative matcher for login/WAF pages.\n• Test on your lab first; avoid intrusive tags and payloads.`;
+  return `Local safe plan (no API key):\n• Confirm written scope + expiry, out-of-scope list, rate limit.\n• Use own/test accounts, least-intrusive checks, stop on private data or instability.\n• Record evidence, CVSS, fix, retest. Add your own AI key for advanced help.`;
+}
+export function aiProviderConfig(provider, model, customBase=''){
+  const p=String(provider||'groq').toLowerCase();
+  const presets={
+    groq:{base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',kind:'openai'},
+    openai:{base:'https://api.openai.com/v1',model:'gpt-4o-mini',kind:'openai'},
+    openrouter:{base:'https://openrouter.ai/api/v1',model:'openai/gpt-4o-mini',kind:'openai'},
+    gemini:{base:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-2.0-flash',kind:'gemini'},
+    custom:{base:String(customBase||'').replace(/\/$/,''),model:'',kind:'openai'}
+  };
+  const c=presets[p]||presets.groq;
+  return {...c,provider:p,model:String(model||'').trim()||c.model};
+}

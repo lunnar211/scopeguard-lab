@@ -53,3 +53,11 @@ ok(analyzeHeaders('Strict-Transport-Security: max-age=60')[0].weak.includes('wea
 ok(cvss31({AV:'N',AC:'L',PR:'N',UI:'N',S:'C',C:'H',I:'H',A:'H'}).score===10,'cvss scope changed 10');
 ok(templateYaml({id:'x',name:'a: "b" #c',words:'a"b',path:'admin'}).includes('name: "a: \\"b\\" #c"'),'yaml quoted');
 console.log('REGRESSION PASS');
+import { redactSecrets, buildAiPrompt, localAiFallback, aiProviderConfig, AI_SYSTEM } from '../lib.js';
+ok(redactSecrets('Authorization: Bearer abcdefghijklmnop api_key=supersecretvalue').includes('[REDACTED]') && !redactSecrets('api_key=supersecretvalue').includes('supersecretvalue'),'ai redacts secrets');
+ok(buildAiPrompt('triage','token=abc123456789').includes('false positives'),'ai triage prompt');
+ok(localAiFallback('plan','').includes('written scope'),'ai local fallback');
+ok(aiProviderConfig('groq','').base.includes('api.groq.com'),'groq preset');
+ok(aiProviderConfig('gemini','').kind==='gemini','gemini preset');
+ok(AI_SYSTEM.includes('Refuse unauthorized hacking'),'ai guardrail');
+console.log('AI PASS');
