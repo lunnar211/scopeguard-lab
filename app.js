@@ -20,13 +20,16 @@ $('scopeForm').addEventListener('submit', e=>{e.preventDefault();
 $('dlTargets').onclick=()=>download('targets.txt',scopeData.targets.join('\n'));
 $('dlScope').onclick=()=>download('scope.json',JSON.stringify(scopeData,null,2),'application/json');
 
+// Any scope edit after passing re-locks the builder until re-checked
+['targets','basis','reference','expiry','readRules','rateOk','dataOk'].forEach(id=>{const el=$(id); if(el) el.addEventListener('input',()=>{ if(scopeOk){scopeOk=false; $('dlTargets').disabled=true; $('dlScope').disabled=true; $('copyCmd').disabled=true; $('lockBadge').textContent='Locked — scope changed, re-check'; $('lockBadge').className='badge'; $('verdict').className='verdict bad'; $('verdict').innerHTML='<b>⛔ Locked.</b> Scope changed — run the scope check again.'; updateCmd();} });});
+
 // Direct tools
 $('jwtBtn').onclick=()=>{try{$('jwtOut').textContent=JSON.stringify(jwtDecode($('jwtIn').value),null,2);}catch(e){$('jwtOut').textContent='Error: '+e.message;}};
 $('urlBtn').onclick=()=>{try{$('urlOut').textContent=JSON.stringify(analyzeUrl($('urlIn').value),null,2);}catch(e){$('urlOut').textContent='Error: '+e.message;}};
-$('hdrBtn').onclick=()=>{$('hdrOut').textContent=analyzeHeaders($('hdrIn').value).map(c=>`${c.present?'✅':'❌'} ${c.name} — ${c.why}${c.value?' | '+c.value:''}`).join('\n');};
+$('hdrBtn').onclick=()=>{$('hdrOut').textContent=analyzeHeaders($('hdrIn').value).map(c=>`${c.present?(c.weak?'⚠️':'✅'):'❌'} ${c.name} — ${c.why}${c.weak?' ('+c.weak+')':''}${c.value?' | '+c.value:''}`).join('\n');};
 $('hashBtn').onclick=()=>{$('hashOut').textContent=hashIdentify($('hashIn').value).join('\n');};
 document.querySelectorAll('[data-enc]').forEach(b=>b.onclick=()=>{const v=$('encIn').value;try{
-  $('encOut').textContent={b64e:btoa(unescape(encodeURIComponent(v))),b64d:decodeURIComponent(escape(atob(v.trim()))),urle:encodeURIComponent(v),urld:decodeURIComponent(v)}[b.dataset.enc];
+  $('encOut').textContent={b64e:btoa(unescape(encodeURIComponent(v))),b64d:(()=>{const t=v.trim().replace(/-/g,'+').replace(/_/g,'/'); if(!/^[A-Za-z0-9+/]*={0,2}$/.test(t)) throw new Error('Invalid Base64 text.'); return decodeURIComponent(escape(atob(t.padEnd(Math.ceil(t.length/4)*4,'='))));})(),urle:encodeURIComponent(v),urld:decodeURIComponent(v)}[b.dataset.enc];
 }catch(e){$('encOut').textContent='Error: '+e.message;}});
 
 // CVSS
@@ -42,14 +45,7 @@ let tplText='';
 $('tplBtn').onclick=()=>{tplText=templateYaml({id:$('tplId').value,name:$('tplId').value,path:$('tplPath').value,words:$('tplWords').value,logic:$('tplLogic').value,severity:'info'});$('tplOut').textContent=tplText;};
 $('dlTpl').onclick=()=>{if(!tplText)$('tplBtn').click();download(($('tplId').value||'template')+'.yaml',tplText);};
 
-// Findings worker (fast, UI stays responsive)
-const workerSrc=`onmessage=e=>{const {text,prev}=e.data;const W={critical:100,high:75,medium:50,low:25,info:5,unknown:10};
-const parse=t=>{const rows=[];let bad=0;for(const line of String(t||'').split(/\\r?\\n/)){if(!line.trim())continue;try{const o=JSON.parse(line);const info=o.info||{};const sev=String(info.severity||o.severity||'unknown').toLowerCase();const matched=o['matched-at']||o.matched_at||o.url||o.host||'';rows.push({template:o['template-id']||o.template_id||'unknown',name:info.name||o.name||'Finding',severity:sev,host:o.host||matched,matched,score:(W[sev]??10)+(/\\.env|\\.git|admin|login|api/i.test(matched)?8:0)});}catch{bad++;}}return{rows,bad};};
-const dedupe=rows=>{const m=new Map();for(const r of rows){const k=r.template+'|'+r.matched;if(!m.has(k))m.set(k,r);}return[...m.values()].sort((a,b)=>b.score-a.score);};
-const cur=parse(text),old=parse(prev);const ranked=dedupe(cur.rows),prevRanked=dedupe(old.rows);
-const prevKeys=new Set(prevRanked.map(r=>r.template+'|'+r.matched));const curKeys=new Set(ranked.map(r=>r.template+'|'+r.matched));
-postMessage({ranked,bad:cur.bad,newCount:ranked.filter(r=>!prevKeys.has(r.template+'|'+r.matched)).length,fixedCount:prevRanked.filter(r=>!curKeys.has(r.template+'|'+r.matched)).length,hasPrev:prevRanked.length>0});};`;
-let worker; try{worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'})));}catch{worker=null;}
+// Findings use the same parser as tests (no separate worker copy to drift)
 function renderFindings(result){
   ranked=result.ranked; const s=severityStats(ranked);
   $('stats').innerHTML=[['Total',s.total],['Critical',s.critical],['High',s.high],['Medium',s.medium],['Low',s.low],['Hosts',s.hostCount],...(result.hasPrev?[['New',result.newCount],['Fixed',result.fixedCount]]:[]),['Bad lines',result.bad]].map(([k,v])=>`<span class="stat"><b>${v}</b> ${k}</span>`).join('');
@@ -58,8 +54,7 @@ function renderFindings(result){
 }
 $('findBtn').onclick=()=>{
   const text=$('findIn').value, prev=$('prevIn').value;
-  if(worker){worker.onmessage=e=>renderFindings(e.data);worker.postMessage({text,prev});}
-  else{const cur=parseFindings(text),old=parseFindings(prev);const r=dedupeRank(cur.rows),p=dedupeRank(old.rows);const d=diffFindings(r,p);renderFindings({ranked:r,bad:cur.bad,newCount:d.newRows.length,fixedCount:d.fixedRows.length,hasPrev:p.length>0});}
+  const cur=parseFindings(text),old=parseFindings(prev);const r=dedupeRank(cur.rows),p=dedupeRank(old.rows);const d=diffFindings(r,p);renderFindings({ranked:r,bad:cur.bad,newCount:d.newRows.length,fixedCount:d.fixedRows.length,hasPrev:p.length>0});
 };
 $('sampleBtn').onclick=async()=>{$('findIn').value=await(await fetch('downloads/sample-findings.jsonl')).text();$('findBtn').click();};
 $('findFile').onchange=async e=>{if(e.target.files[0]){$('findIn').value=await e.target.files[0].text();$('findBtn').click();}};

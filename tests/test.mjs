@@ -38,3 +38,18 @@ let cvss = cvss31({ AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', 
 ok(cvss.score === 9.8 && cvss.rating === 'Critical', 'cvss 9.8');
 ok(templateYaml({ id: 'My Check', words: 'secret', logic: 'positive' }).includes('id: my-check'), 'template yaml');
 console.log(`PASS ${n}/${n}`);
+// --- bug-fix regression tests (2026-12-20) ---
+import { severityStats, toCsv, analyzeUrl } from '../lib.js';
+ok(normalizeTargets('app.example.com:99999').rejected.length===1,'bad port rejected');
+ok(buildNucleiCommand({rate:'abc'}).includes('-rate-limit 30'),'NaN rate falls back');
+ok(!buildNucleiCommand({severities:['high','evil;rm']}).includes('evil'),'severity whitelist');
+let arr=parseFindings(JSON.stringify([{ 'template-id':'x',info:{severity:'informational'},host:'h.example.com','matched-at':'https://h.example.com/'},null,'junk']));
+ok(arr.rows.length===1&&arr.rows[0].severity==='info'&&arr.bad===2,'array parse robust');
+ok(severityStats([{severity:'total',host:'a'},{severity:'info',host:'a'}]).unknown===1,'stats guard');
+ok(toCsv([{severity:'high',score:1,name:'=cmd',host:'h',matched:'m',template:'t'}]).includes('"\'=cmd"'),'csv formula neutralized');
+try{jwtDecode('a.b.c');ok(false,'jwt throws')}catch(e){ok(/Invalid JWT/.test(e.message),'jwt friendly error')}
+ok(analyzeUrl('app.example.com/x?id=1').host==='app.example.com','url scheme added');
+ok(analyzeHeaders('Strict-Transport-Security: max-age=60')[0].weak.includes('weak'),'weak HSTS flagged');
+ok(cvss31({AV:'N',AC:'L',PR:'N',UI:'N',S:'C',C:'H',I:'H',A:'H'}).score===10,'cvss scope changed 10');
+ok(templateYaml({id:'x',name:'a: "b" #c',words:'a"b',path:'admin'}).includes('name: "a: \\"b\\" #c"'),'yaml quoted');
+console.log('REGRESSION PASS');

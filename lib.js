@@ -8,7 +8,7 @@ export function normalizeTargets(raw, max = 200) {
     let host = v.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
     const wildcard = host.startsWith('*.');
     const bare = wildcard ? host.slice(2) : host;
-    const ok = /^[a-z0-9.-]+(?::\d{1,5})?$/.test(bare) && bare.includes('.') && !bare.startsWith('.') && !bare.endsWith('.') && !bare.includes('..');
+    const port=bare.match(/:(\d+)$/)?.[1]; const hostname=port?bare.slice(0,-port.length-1):bare; const ok = /^[a-z0-9.-]+(?::\d{1,5})?$/.test(bare) && hostname.includes('.') && hostname.split('.').every(l=>/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(l)) && (!port || (+port>=1 && +port<=65535));
     if (!ok) { rejected.push(v); continue; }
     const clean = (wildcard ? '*.' : '') + bare;
     if (!seen.has(clean)) { seen.add(clean); targets.push(clean); }
@@ -40,13 +40,13 @@ export function validateScope({ targetsRaw, basis, reference, readRules, rateOk,
 const shellQuote = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 export function buildNucleiCommand(o = {}) {
   const preset = { polite: { rate: 10, conc: 5, bulk: 5 }, balanced: { rate: 30, conc: 10, bulk: 10 }, fast: { rate: 80, conc: 25, bulk: 25 } }[o.preset] || { rate: 30, conc: 10, bulk: 10 };
-  const rate = Math.min(150, Math.max(1, Number(o.rate || preset.rate)));
-  const conc = Math.min(50, Math.max(1, Number(o.conc || preset.conc)));
-  const bulk = Math.min(50, Math.max(1, Number(o.bulk || preset.bulk)));
-  const sev = (o.severities?.length ? o.severities : ['critical', 'high', 'medium']).join(',');
+  const num=(v,d)=>Number.isFinite(+v)&&+v>0?+v:d; const rate = Math.min(150, Math.max(1, num(o.rate,preset.rate)));
+  const conc = Math.min(50, Math.max(1, num(o.conc,preset.conc)));
+  const bulk = Math.min(50, Math.max(1, num(o.bulk,preset.bulk)));
+  const sevList=(o.severities?.length?o.severities:['critical','high','medium']).map(x=>String(x).toLowerCase()).filter(x=>['critical','high','medium','low','info','unknown'].includes(x)); const sev=(sevList.length?[...new Set(sevList)]:['critical','high','medium']).join(',');
   const parts = ['nuclei', '-list', shellQuote(o.list || 'targets.txt'), '-severity', sev,
     '-rate-limit', rate, '-concurrency', conc, '-bulk-size', bulk,
-    '-timeout', Math.min(60, Math.max(3, Number(o.timeout || 10))),
+    '-timeout', Math.min(60, Math.max(3, num(o.timeout,10))),
     '-retries', '1', '-host-backoff', '-no-interactsh',
     '-exclude-tags', 'dos,fuzz,intrusive,bruteforce',
     '-jsonl-export', shellQuote(o.output || 'findings.jsonl'), '-stats'];
@@ -61,8 +61,9 @@ export function parseFindings(text) {
   const rows = []; let bad = 0;
   const trimmed = String(text || '').trim(); if (!trimmed) return { rows, bad };
   const push = obj => {
-    const info = obj.info || {};
-    const severity = String(info.severity || obj.severity || 'unknown').toLowerCase();
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { bad++; return; }
+    const info = (obj.info && typeof obj.info==='object') ? obj.info : {};
+    let severity = String(info.severity || obj.severity || 'unknown').toLowerCase(); if(severity==='informational')severity='info'; if(!['critical','high','medium','low','info','unknown'].includes(severity))severity='unknown';
     const matched = obj['matched-at'] || obj.matched_at || obj.url || obj.host || '';
     rows.push({
       template: obj['template-id'] || obj.template_id || obj.template || 'unknown',
@@ -72,7 +73,7 @@ export function parseFindings(text) {
       score: (SEVERITY_WEIGHT[severity] ?? 10) + (/\.env|\.git|admin|login|api/i.test(matched) ? 8 : 0)
     });
   };
-  if (trimmed.startsWith('[')) { try { JSON.parse(trimmed).forEach(push); return { rows, bad }; } catch { bad++; } }
+  if (trimmed.startsWith('[')) { try { const arr=JSON.parse(trimmed); if(Array.isArray(arr)){arr.forEach(push); return { rows, bad };} bad++; } catch { bad++; } }
   for (const line of trimmed.split(/\r?\n/)) { if (!line.trim()) continue; try { push(JSON.parse(line)); } catch { bad++; } }
   return { rows, bad };
 }
@@ -90,16 +91,16 @@ export function diffFindings(current, previous) {
 }
 export function severityStats(rows) {
   const s = { total: rows.length, critical: 0, high: 0, medium: 0, low: 0, info: 0, unknown: 0, hosts: new Set() };
-  for (const r of rows) { s[r.severity in s ? r.severity : 'unknown']++; if (r.host) s.hosts.add(r.host); }
+  for (const r of rows) { s[['critical','high','medium','low','info','unknown'].includes(r.severity) ? r.severity : 'unknown']++; if (r.host) s.hosts.add(r.host); }
   s.hostCount = s.hosts.size; delete s.hosts; return s;
 }
 export const toCsv = rows => ['severity,score,name,host,matched_at,template', ...rows.map(r => [r.severity, r.score, r.name, r.host, r.matched, r.template].map(csvCell).join(','))].join('\n');
-const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = v => { let t=String(v ?? ''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return `"${t.replace(/"/g, '""')}"`; };
 
 export function jwtDecode(token) {
   const parts = String(token || '').trim().split('.');
   if (parts.length !== 3) throw new Error('JWT must have 3 parts: header.payload.signature');
-  const dec = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0))));
+  const dec = s => { try { if(!/^[A-Za-z0-9_-]*$/.test(s)) throw 0; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0)))); } catch { throw new Error('Invalid JWT: header/payload is not valid base64url JSON. Paste the full token.'); } };
   const header = dec(parts[0]); const payload = dec(parts[1]);
   const notes = [];
   if (String(header.alg).toLowerCase() === 'none') notes.push('CRITICAL: alg=none — unsigned token accepted would be a serious bug (verify only on your own app).');
@@ -109,7 +110,8 @@ export function jwtDecode(token) {
 }
 
 export function analyzeUrl(raw) {
-  const u = new URL(String(raw).trim());
+  let text=String(raw||'').trim(); if(!text) throw new Error('Paste a URL first.'); if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text='https://'+text;
+  let u; try{u=new URL(text);}catch{throw new Error('Invalid URL. Example: https://app.example.com/path?id=1');}
   const params = [...u.searchParams.entries()].map(([k, v]) => ({ k, v, hint: /id|user|account|file|path|url|redirect|next|token/i.test(k) ? 'Review: object reference / redirect / file parameter — test only in scope with your own accounts.' : '' }));
   return { protocol: u.protocol, host: u.host, path: u.pathname, params, https: u.protocol === 'https:', notes: [
     ...(u.protocol !== 'https:' ? ['Not HTTPS — sensitive data may travel in plain text.'] : []),
@@ -125,7 +127,13 @@ export function analyzeHeaders(text) {
     ['strict-transport-security', 'HSTS forces HTTPS'], ['content-security-policy', 'CSP limits XSS impact'],
     ['x-content-type-options', 'Stops MIME sniffing (nosniff)'], ['x-frame-options', 'Clickjacking protection (or CSP frame-ancestors)'],
     ['referrer-policy', 'Limits referrer leakage'], ['permissions-policy', 'Limits browser features']];
-  return checks.map(([name, why]) => ({ name, why, present: name in h || (name === 'x-frame-options' && /frame-ancestors/i.test(h['content-security-policy'] || '')), value: h[name] || '' }));
+  return checks.map(([name, why]) => { const value=h[name]||''; let weak='';
+    if(name==='strict-transport-security'&&value&&!(/max-age\s*=\s*(\d+)/i.test(value)&&+value.match(/max-age\s*=\s*(\d+)/i)[1]>=31536000)) weak='weak: max-age under 1 year';
+    if(name==='content-security-policy'&&/unsafe-inline|unsafe-eval/i.test(value)) weak='weak: unsafe-inline/eval present';
+    if(name==='x-content-type-options'&&value&&!/^nosniff$/i.test(value.trim())) weak='weak: value must be nosniff';
+    if(name==='x-frame-options'&&value&&!/deny|sameorigin/i.test(value)) weak='weak: use DENY or SAMEORIGIN';
+    if(name==='referrer-policy'&&/unsafe-url/i.test(value)) weak='weak: unsafe-url leaks full URL';
+    return { name, why, present: name in h || (name === 'x-frame-options' && /frame-ancestors/i.test(h['content-security-policy'] || '')), value, weak }; });
 }
 
 export function hashIdentify(s) {
@@ -152,7 +160,7 @@ export function cvss31(m) {
   const exploit = 8.22 * AV * AC * PR * UI;
   if (impact <= 0) return { score: 0, rating: 'None', vector: vector(m) };
   const raw = S === 'U' ? Math.min(impact + exploit, 10) : Math.min(1.08 * (impact + exploit), 10);
-  const score = Math.ceil(raw * 10) / 10;
+  const intInput=Math.round(raw*100000); const score=(intInput%10000===0?intInput/100000:(Math.floor(intInput/10000)+1)/10);
   return { score, rating: score >= 9 ? 'Critical' : score >= 7 ? 'High' : score >= 4 ? 'Medium' : score > 0 ? 'Low' : 'None', vector: vector(m) };
 }
 const vector = m => `CVSS:3.1/AV:${m.AV}/AC:${m.AC}/PR:${m.PR}/UI:${m.UI}/S:${m.S}/C:${m.C}/I:${m.I}/A:${m.A}`;
@@ -160,7 +168,8 @@ const vector = m => `CVSS:3.1/AV:${m.AV}/AC:${m.AC}/PR:${m.PR}/UI:${m.UI}/S:${m.
 export function templateYaml({ id, name, author, severity, path, words, logic }) {
   const cleanId = String(id || 'my-check').toLowerCase().replace(/[^a-z0-9-]/g, '-');
   const wordList = String(words || '').split(',').map(s => s.trim()).filter(Boolean);
-  return `id: ${cleanId}\n\ninfo:\n  name: ${name || 'My Detection Check'}\n  author: ${author || 'dipeshkarki'}\n  severity: ${severity || 'info'}\n  description: Detection-only check. Verify manually before reporting.\n  tags: exposure,misconfig\n\nhttp:\n  - method: GET\n    path:\n      - "{{BaseURL}}${path || '/'}"\n    matchers-condition: and\n    matchers:\n      - type: word\n        part: body\n        words:\n${wordList.map(w => `          - "${w.replace(/"/g, '')}"`).join('\n') || '          - "example"'}\n        condition: or\n${logic === 'negative' ? '        negative: true\n' : ''}      - type: status\n        status:\n          - 200\n`;
+  const yq=v=>JSON.stringify(String(v)); const sevOk=['critical','high','medium','low','info','unknown'].includes(String(severity).toLowerCase())?String(severity).toLowerCase():'info';
+  return `id: ${cleanId}\n\ninfo:\n  name: ${yq(name || 'My Detection Check')}\n  author: ${yq(author || 'dipeshkarki')}\n  severity: ${sevOk}\n  description: Detection-only check. Verify manually before reporting.\n  tags: exposure,misconfig\n\nhttp:\n  - method: GET\n    path:\n      - ${yq("{{BaseURL}}"+(String(path||'/').startsWith('/')?path:'/'+path))}\n    matchers-condition: and\n    matchers:\n      - type: word\n        part: body\n        words:\n${wordList.map(w => `          - ${yq(w)}`).join('\n') || '          - "example"'}\n        condition: or\n${logic === 'negative' ? '        negative: true\n' : ''}      - type: status\n        status:\n          - 200\n`;
 }
 
 export function reportMarkdown(r) {

@@ -75,7 +75,7 @@ begin
   end loop;
 end $$;
 
-create or replace view public.open_findings_by_host as
+create or replace view public.open_findings_by_host with (security_invoker = true) as
 select owner_id, host, count(*) as open_count,
        count(*) filter (where severity='critical') as critical,
        count(*) filter (where severity='high') as high,
