@@ -9,6 +9,7 @@ Golden rule: own systems, written permission, official bug bounty scope, or CTF 
 - JWT decoder (alg=none / expiry warnings), URL analyzer, security-header checker
 - Hash identifier (identify only, no cracking), Base64/URL encoder-decoder
 - CVSS 3.1 calculator, Nuclei template generator, report builder
+- **Bug Hunter Power (section 11)**: 10 authorized checklists (IDOR, Auth, XSS, SQLi, SSRF, Upload, CSRF, Headers, Exposure, Business Logic) with CWE/OWASP mapping, safe test-plan generator, pro report generator (Generic/HackerOne/Bugcrowd) with report-quality score, finding→report skeleton
 - Findings lab: JSONL parsing, dedupe, ranking, new/fixed diff, CSV/JSON export
 - AI Security Assistant: optional user API key (Groq/OpenAI/OpenRouter/Gemini/custom OpenAI-compatible), sessionStorage-only in browser tab, secret-redacted prompts, authorized-only triage/report/template/test-plan/explain; local fallback without key
 - Built-in Nuclei templates: exposed .env, exposed .git config, missing security headers

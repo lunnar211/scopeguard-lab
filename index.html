@@ -99,7 +99,14 @@
 <div class="row"><button class="btn primary small" id="oaRun">Run safe checks</button><button class="btn small" id="oaDl" disabled>Download bug report .md</button></div>
 <p class="note">Safe only: homepage status + HEAD /.env, /.git/config, /admin. No attacks, payloads or brute force. Browser CORS may hide headers/status for some sites — then use the report template with server-side results.</p></div>
 <div class="card"><pre id="oaOut" class="out tall">Tick ownership, add your sites, run safe checks. Bug report appears here.</pre></div></div></section>
-<section id="backend"><h2>10 · Backend stack — env-gated, no secrets</h2><div class="grid3">
+<section id="hunter"><h2>11 · Bug Hunter Power — checklist + pro report</h2><div class="grid2">
+<div class="card"><label>Bug category<select id="huntCat"></select></label>
+<label>Target (must pass scope gate)<input id="huntTarget" placeholder="app.example.com"></label>
+<label>Report format<select id="huntFormat"><option value="generic">Generic Markdown</option><option value="hackerone">HackerOne</option><option value="bugcrowd">Bugcrowd</option></select></label>
+<div class="row"><button class="btn primary small" id="huntPlan">Generate test plan</button><button class="btn small" id="huntReport">Generate pro report</button><button class="btn small" id="huntDl">Download .md</button></div>
+<p class="note">Authorized scope only: own/test accounts, least-intrusive proof, stop on private data. Checklists teach safe verification — no payloads, no attacks from this site. Pro report uses your Report Builder fields (section 8) + CWE/OWASP + quality score.</p></div>
+<div class="card"><pre id="huntOut" class="out tall">Pick a category, generate a test plan, hunt safely in scope, then generate the pro report.</pre></div></div></section>
+<section id="backend"><h2>12 · Backend stack — env-gated, no secrets</h2><div class="grid3">
 <div class="card"><h3>OpenCode + PostHog</h3><p><a href="opencode.json" download>opencode.json</a> for local dev (authorized-only prompt, ask-permission). PostHog pageview counting is <b>off by default</b> (empty key): consent first, Do Not Track / GPC respected, no autocapture, no recording, no cookies, no personal data.</p></div>
 <div class="card"><h3>Supabase · Neon</h3><p>Supabase schema is ready (RLS owner-only, anon key + user token, never service-role). Neon is a documented Postgres alternative only — not connected, no duplicate database.</p></div>
 <div class="card"><h3>Cloudflare · Dodo</h3><p>Documented, not connected: no form/storage need for Cloudflare yet, no paid tier for Dodo yet. Secrets, if ever added, live only in server environment variables.</p><p><a class="btn small" href="docs/backend-stack.md">Backend stack doc</a></p></div>

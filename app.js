@@ -1,4 +1,4 @@
-import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig, ownAuditReport, ownAuditScore, isServiceRoleKey } from './lib.js';
+import { validateScope, buildNucleiCommand, parseFindings, dedupeRank, diffFindings, severityStats, toCsv, jwtDecode, analyzeUrl, analyzeHeaders, hashIdentify, cvss31, templateYaml, reportMarkdown, redactSecrets, AI_SYSTEM, buildAiPrompt, localAiFallback, aiProviderConfig, ownAuditReport, ownAuditScore, isServiceRoleKey, BUG_CATEGORIES, hunterChecklist, proReport, reportQuality } from './lib.js';
 import { PUBLIC_CONFIG } from './config.js';
 import { initAnalytics } from './analytics.js';
 const $ = id => document.getElementById(id);
@@ -158,3 +158,9 @@ $('oaDl').onclick=()=>download('own-site-bug-report.md',oaReport);
   if(cfg.supabaseAnonKey&&!$('sbKey').value)$('sbKey').value=cfg.supabaseAnonKey;
   initAnalytics(cfg);
 })();
+
+// Hunter Power v2
+$('huntCat').innerHTML=Object.entries(BUG_CATEGORIES).map(([k,c])=>`<option value="${k}">${esc(c.label)} (${c.cwe})</option>`).join('');
+$('huntPlan').onclick=()=>{$('huntOut').textContent=hunterChecklist($('huntCat').value,$('huntTarget').value||($('targets').value.split(/\r?\n/)[0]||''));};
+$('huntReport').onclick=()=>{const r={category:$('huntCat').value,title:$('repTitle').value,asset:$('repAsset').value||$('huntTarget').value,severity:$('repSeverity').value,cvss:lastCvss,summary:$('repSummary').value,steps:$('repSteps').value,proof:$('repProof').value,impact:$('repImpact').value,fix:$('repFix').value};$('huntOut').textContent=proReport(r,$('huntFormat').value);};
+$('huntDl').onclick=()=>download('scopeguard-hunter-report.md',$('huntOut').textContent);

@@ -254,3 +254,46 @@ export function ownAuditReport(rows,dateStr){
   lines.push('','## Honest limits','Homepage + 3 HEAD paths only. Auth flows, API routes, rate limits and dependencies need a deeper authorized pass (login test account + npm audit per repo). Scores are configuration/exposure scores, not a full pentest.');
   return lines.join('\n');
 }
+
+// --- Hunter Power v2: authorized checklists, CWE/OWASP map, pro reports ---
+export const BUG_CATEGORIES = {
+  idor:{label:'IDOR / Broken Access Control',cwe:'CWE-639',owasp:'A01:2021 Broken Access Control',severity:'High',checks:['Create two accounts you own (A and B)','As A, note your own object ID in URL/API','As B, request A object ID — access must be denied (403/404)','Test list, edit, delete and export endpoints the same way','Stop at proof: do not read/download other users data']},
+  auth:{label:'Authentication / Session',cwe:'CWE-287',owasp:'A07:2021 Identification and Authentication Failures',severity:'High',checks:['Logout, then reuse old session token — must fail','Password reset link: single-use + expires + tied to account','Check rate limit on login with your own account only (few tries, stop early)','Session cookie flags: HttpOnly, Secure, SameSite','MFA cannot be skipped by direct URL to post-login page']},
+  xss:{label:'Cross-Site Scripting (XSS)',cwe:'CWE-79',owasp:'A03:2021 Injection',severity:'Medium',checks:['Use a harmless unique marker text in your own profile/fields','Check marker is encoded on every page that shows it','Reflected: marker in search/query must not execute','Stored: marker saved then viewed by your second account','Proof = harmless alert/marker in your own account only; no stealing cookies']},
+  sqli:{label:'SQL / NoSQL Injection',cwe:'CWE-89',owasp:'A03:2021 Injection',severity:'Critical',checks:['Compare normal vs malformed input on your own test data','Error messages must not leak SQL/stack details','Boolean/time differences only with program permission, minimal requests','Never dump tables or other users data','Report with minimal proof + parameterized-query fix']},
+  ssrf:{label:'SSRF',cwe:'CWE-918',owasp:'A10:2021 SSRF',severity:'High',checks:['Find URL-fetch features (import, webhook, preview) in scope','Point only to a server you control (your VPS/listener)','Internal/metadata addresses must be blocked by allowlist','Redirect from your server to internal must also be blocked','Proof = request hitting your listener; never read cloud metadata']},
+  upload:{label:'File Upload',cwe:'CWE-434',owasp:'A04:2021 Insecure Design',severity:'High',checks:['Upload harmless test files with your own account','Executable/script types must be rejected or never executed','Check stored file URL, content-type and download headers','Path traversal in filename must be sanitized','Size/type limits enforced server-side, not only in browser']},
+  csrf:{label:'CSRF',cwe:'CWE-352',owasp:'A01:2021 Broken Access Control',severity:'Medium',checks:['State-changing actions need anti-CSRF token or SameSite protection','Test with your own account + your own test page','GET requests must never change state','Sensitive actions re-ask password/MFA']},
+  headers:{label:'Security Headers / TLS',cwe:'CWE-693',owasp:'A05:2021 Security Misconfiguration',severity:'Low',checks:['HSTS, CSP, X-Content-Type-Options, frame protection, Referrer-Policy','Cookies: Secure + HttpOnly + SameSite','No mixed content; TLS valid; HTTP redirects to HTTPS','Version banners removed where program accepts header reports']},
+  exposure:{label:'Sensitive Data Exposure',cwe:'CWE-200',owasp:'A02:2021 Cryptographic Failures',severity:'High',checks:['/.env, /.git/config, backups, debug endpoints must be blocked','API responses contain only fields the user needs','Secrets never in client JS, mobile app or public repo','If real secret/private data found: stop, do not download, report at once']},
+  business:{label:'Business Logic',cwe:'CWE-840',owasp:'A04:2021 Insecure Design',severity:'Medium',checks:['Price/quantity/discount cannot be changed client-side','Coupon/referral cannot be reused beyond rules (your accounts)','Race condition: parallel requests on your own balance/order only','Workflow steps cannot be skipped (pay before ship etc.)','Proof with minimal loss; refund/undo test transactions']}
+};
+export function hunterChecklist(catKey,target=''){
+  const c=BUG_CATEGORIES[catKey]||BUG_CATEGORIES.idor;
+  return [`# Authorized test plan — ${c.label}`,`Target (in scope only): ${oneLine(target)||'— confirm scope gate first —'}`,`CWE: ${c.cwe} · OWASP: ${c.owasp} · Typical severity: ${c.severity}`,'','Rules: own/test accounts only · least-intrusive proof · respect rate limits · stop on private data or instability · one bug per report.','',...c.checks.map((s,i)=>`- [ ] ${i+1}. ${s}`),'','Evidence to collect: exact URL/endpoint, request/response (redacted), screenshot/video, timestamp, account roles used, proven impact only.'].join('\n');
+}
+export function reportQuality(r){
+  const fields=[['title',r.title],['asset',r.asset],['summary',r.summary],['steps',r.steps],['proof',r.proof],['impact',r.impact],['fix',r.fix]];
+  const missing=fields.filter(([,v])=>!String(v||'').trim()).map(([k])=>k);
+  let score=Math.round((fields.length-missing.length)/fields.length*100);
+  const tips=[];
+  if(String(r.steps||'').split(/\r?\n/).filter(Boolean).length<3)tips.push('Add at least 3 clear reproduction steps.');
+  if(!/https?:\/\//.test(String(r.asset||'')))tips.push('Asset should be the exact URL/endpoint.');
+  if(/cookie|token|password/i.test(String(r.proof||''))&&!/redact/i.test(String(r.proof||'')))tips.push('Redact cookies/tokens/passwords in proof.');
+  if(String(r.impact||'').length<30)tips.push('State proven impact in one clear sentence (who is affected, how).');
+  if(missing.length)score=Math.min(score,100-missing.length*10);
+  return {score:Math.max(0,score),missing,tips,ready:score>=85&&!missing.length};
+}
+export function proReport(r,format='generic'){
+  const c=BUG_CATEGORIES[r.category]||null;
+  const base={...r,title:r.title||(c?`${c.label} on ${r.asset||'asset'}`:'Security finding'),severity:r.severity||(c?c.severity:'Medium')};
+  const q=reportQuality(base);
+  const meta=[c?`**Weakness:** ${c.cwe} — ${c.label}`:'',c?`**OWASP:** ${c.owasp}`:'',`**Report quality:** ${q.score}/100${q.ready?' (ready)':' (improve: '+[...q.missing.map(m=>'add '+m),...q.tips].join('; ')+')'}`].filter(Boolean).join('  \n');
+  const body=reportMarkdown(base);
+  if(format==='hackerone')return body.replace('## Summary',`${meta}\n\n## Summary`)+'\nSuggested HackerOne fields: Weakness = '+(c?c.cwe:'—')+', Severity = '+base.severity+', Asset = '+oneLine(base.asset)+'\n';
+  if(format==='bugcrowd')return body.replace('## Summary',`${meta}\n\n## Summary`)+'\nSuggested Bugcrowd fields: VRT category = '+(c?c.label:'—')+', Priority from CVSS/severity = '+base.severity+'\n';
+  return body.replace('## Summary',`${meta}\n\n## Summary`);
+}
+export function findingToReport(row){
+  return {title:`${row.name||'Finding'} — ${row.host||''}`.trim(),asset:row.matched||row.host||'',severity:String(row.severity||'medium').replace(/^./,s=>s.toUpperCase()),summary:`Automated detection (${row.template||'template'}) matched at ${row.matched||row.host}. Manual verification required before submitting — confirm it is a real, in-scope issue and not a false positive.`,steps:`Open ${row.matched||row.host}\nVerify the issue manually with least-intrusive proof\nCapture redacted request/response evidence`,proof:'Attach redacted evidence. Do not include secrets or other users data.',impact:'State only impact you proved manually.',fix:'Apply the vendor/program recommended remediation and retest.'};
+}

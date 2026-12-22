@@ -98,3 +98,10 @@ ok(appSrc.includes("sessionStorage.setItem('scopeguard-ai'")&&!appSrc.includes("
 const analyticsSrc=readFileSync(new URL('../analytics.js',import.meta.url),'utf8');
 ok(!/autocapture\s*:\s*true|session_recording|posthog\.init/.test(analyticsSrc),'no autocapture/recording/library init');
 console.log('BACKEND-STACK PASS');
+import { BUG_CATEGORIES, hunterChecklist, proReport, reportQuality, findingToReport } from '../lib.js';
+ok(Object.keys(BUG_CATEGORIES).length>=10 && BUG_CATEGORIES.idor.cwe==='CWE-639','hunter categories');
+ok(hunterChecklist('ssrf','app.example.com').includes('server you control'),'ssrf safe checklist');
+ok(proReport({category:'xss',asset:'https://a.example/x',summary:'s',steps:'a\nb\nc',proof:'redacted',impact:'x'.repeat(40),fix:'encode'},'hackerone').includes('CWE-79'),'pro report hackerone');
+ok(reportQuality({title:'t'}).ready===false && reportQuality({title:'t',asset:'https://a.example',summary:'s',steps:'a\nb\nc',proof:'redacted',impact:'x'.repeat(40),fix:'f'}).ready===true,'report quality gate');
+ok(findingToReport({name:'Exposed .env',host:'a.example',matched:'https://a.example/.env',severity:'high',template:'exposed-env'}).summary.includes('Manual verification'),'finding to report');
+console.log('HUNTER-POWER PASS');
