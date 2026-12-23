@@ -21,3 +21,14 @@ label{display:block;margin:12px 0;color:#cfe3ff;font-weight:650}input,select,tex
 footer{padding:26px 5vw;border-top:1px solid #1e3a5f;color:#9fb6d8;text-align:center}
 @media(max-width:900px){.hero,.grid2,.grid3{grid-template-columns:1fr}nav{display:none}}
 .consent{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;max-width:760px;margin:auto}
+
+/* All Modules (section 10) */
+.mod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:18px}
+.mod-card{background:#0d1d33;border:1px solid #1e3a5f;border-radius:16px;padding:16px}
+.mod-card h3{margin:8px 0 4px}
+.mod-top{display:flex;justify-content:space-between;align-items:center}
+.mod-num{color:#5eead4;font-weight:800}
+.mod-grp{color:#7dd3fc;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.mod-mean{color:#cfe3ff}
+.mod-card p{font-size:14px}
+.mod-progress{font-weight:800;color:#5eead4}

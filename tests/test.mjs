@@ -105,3 +105,20 @@ ok(proReport({category:'xss',asset:'https://a.example/x',summary:'s',steps:'a\nb
 ok(reportQuality({title:'t'}).ready===false && reportQuality({title:'t',asset:'https://a.example',summary:'s',steps:'a\nb\nc',proof:'redacted',impact:'x'.repeat(40),fix:'f'}).ready===true,'report quality gate');
 ok(findingToReport({name:'Exposed .env',host:'a.example',matched:'https://a.example/.env',severity:'high',template:'exposed-env'}).summary.includes('Manual verification'),'finding to report');
 console.log('HUNTER-POWER PASS');
+
+// --- All Modules section 10 (2026-12-23): 40 safe cards ---
+const indexSrc = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const modulesSrc = readFileSync(new URL('../modules.js', import.meta.url), 'utf8');
+const cardCount = (indexSrc.match(/class="mod-card"/g) || []).length;
+ok(cardCount === 40, 'exactly 40 module cards');
+for (const g of ['Core','Web','Network','People','Malware','Passwords'])
+  ok(indexSrc.includes(`data-filter="${g}"`) && indexSrc.includes(`data-group="${g}"`), 'filter+group ' + g);
+for (const name of ['Recon','Port Scan','SQL Injection','XSS','Phishing','Ransomware','Brute Force','Detection','Tailgating','Credential Stuffing'])
+  ok(indexSrc.includes('<h3>' + name + '</h3>'), 'module present ' + name);
+ok((indexSrc.match(/class="mod-done"/g) || []).length === 40, '40 safe-check ticks');
+ok((indexSrc.match(/class="btn small mod-report"/g) || []).length === 40, '40 report buttons');
+ok(indexSrc.includes('id="modules"') && indexSrc.includes('href="#modules"') && indexSrc.includes('src="modules.js"'), 'modules section/nav/script wired');
+ok(!/onclick=|oninput=/.test(indexSrc), 'no inline handlers (CSP script-src self)');
+ok(modulesSrc.includes('scopeguard-modules-done') && modulesSrc.includes('modSearch') && !/fetch\(|XMLHttpRequest/.test(modulesSrc), 'modules.js local-only, no network');
+ok(indexSrc.includes('No scanning, exploits, payloads, phishing or malware creation'), 'authorized-only wording');
+console.log('ALL-MODULES PASS');

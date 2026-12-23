@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ScopeGuard Power — Authorized Ethical Hacking Lab</title>
-<meta name="description" content="Authorized-only bug bounty lab: scope gate, direct local security tools, Nuclei builder, fast findings triage, Supabase, Kaggle and n8n packs. By Dipesh Karki, Nepal.">
+<meta name="description" content="Authorized-only bug bounty lab: scope gate, direct local security tools, 40 safe bug-hunting modules, Nuclei builder, fast findings triage, Supabase, Kaggle and n8n packs. By Dipesh Karki, Nepal.">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><a class="brand" href="#top">🛡️ <span>ScopeGuard Power<small>Authorized ethical hacking · Bug bounty · Nuclei</small></span></a>
-<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#ai">AI Assistant</a><a href="#report">Report</a><a href="#backend">Backend</a></nav></header>
+<nav><a href="#scope">Scope</a><a href="#tools">Direct Tools</a><a href="#nuclei">Nuclei</a><a href="#findings">Findings</a><a href="#supabase">Supabase</a><a href="#automate">Kaggle + n8n</a><a href="#ai">AI Assistant</a><a href="#modules">Modules</a><a href="#report">Report</a><a href="#backend">Backend</a></nav></header>
 <main id="top">
 <section class="hero"><div><p class="kick">Permission first. Power second.</p><h1>Direct tools online.<br>Scanning only where you are allowed.</h1>
 <p class="lead">Fast local tools run instantly in your browser: scope gate, JWT, URL, headers, hash, encoder, CVSS, template builder and findings triage. Nuclei scans run on <b>your</b> machine/VPS inside written scope — never as a public “hack any site” service.</p>
@@ -99,6 +99,296 @@
 <div class="row"><button class="btn primary small" id="oaRun">Run safe checks</button><button class="btn small" id="oaDl" disabled>Download bug report .md</button></div>
 <p class="note">Safe only: homepage status + HEAD /.env, /.git/config, /admin. No attacks, payloads or brute force. Browser CORS may hide headers/status for some sites — then use the report template with server-side results.</p></div>
 <div class="card"><pre id="oaOut" class="out tall">Tick ownership, add your sites, run safe checks. Bug report appears here.</pre></div></div></section>
+<section id="modules"><h2>10 · All Modules — 40 safe bug-hunting cards</h2>
+<p class="lead">20 bug-hunting modules + the full Attack Types tree (Web, Network, People, Malware, Passwords). Authorized scope only: every card is a defensive check on systems you own or have written permission to test. No scanning, exploits, payloads, phishing or malware creation from this site.</p>
+<div class="card"><label>Search modules<input id="modSearch" type="search" placeholder="Search… e.g. XSS, phishing, brute force"></label>
+<div class="row" id="modFilters" role="group" aria-label="Filter modules by group">
+<button type="button" class="btn small primary" data-filter="All">All</button><button type="button" class="btn small" data-filter="Core">Core</button><button type="button" class="btn small" data-filter="Web">Web</button><button type="button" class="btn small" data-filter="Network">Network</button><button type="button" class="btn small" data-filter="People">People</button><button type="button" class="btn small" data-filter="Malware">Malware</button><button type="button" class="btn small" data-filter="Passwords">Passwords</button>
+<button type="button" class="btn small" id="modReset">Reset progress</button></div>
+<p id="modProgress" class="mod-progress" aria-live="polite"></p>
+<p class="note">Tick “Safe check done” as you finish each authorized check — progress is saved only in this browser. Copy a bug-report template from any card after verifying a real finding in scope.</p></div>
+<div class="mod-grid" id="modGrid">
+<article class="mod-card" data-group="Core" data-name="recon" data-search="recon core map only assets you own or are authorized to test. confirm scope list and ownership before any check. keep an asset inventory; remove unknown/old subdomains.">
+<div class="mod-top"><span class="mod-num">01</span><span class="mod-grp">Core</span></div>
+<h3>Recon</h3><p class="mod-mean">Map only assets you own or are authorized to test.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="recon"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Confirm scope list and ownership before any check.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Keep an asset inventory; remove unknown/old subdomains.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="port scan" data-search="port scan core see which services your own server exposes. compare open ports on your server against your intended list. close unused ports; firewall everything not needed.">
+<div class="mod-top"><span class="mod-num">02</span><span class="mod-grp">Core</span></div>
+<h3>Port Scan</h3><p class="mod-mean">See which services your own server exposes.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="port scan"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Compare open ports on your server against your intended list.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Close unused ports; firewall everything not needed.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="enumeration" data-search="enumeration core list users, shares and services a system reveals. check what your own app reveals to a logged-out visitor. hide version banners and directory listings.">
+<div class="mod-top"><span class="mod-num">03</span><span class="mod-grp">Core</span></div>
+<h3>Enumeration</h3><p class="mod-mean">List users, shares and services a system reveals.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="enumeration"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check what your own app reveals to a logged-out visitor.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Hide version banners and directory listings.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="cves" data-search="cves core known published vulnerabilities in software you run. match your own software versions against cve lists. patch fast; enable auto-updates where safe.">
+<div class="mod-top"><span class="mod-num">04</span><span class="mod-grp">Core</span></div>
+<h3>CVEs</h3><p class="mod-mean">Known published vulnerabilities in software you run.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="cves"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Match your own software versions against CVE lists.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Patch fast; enable auto-updates where safe.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="exploits" data-search="exploits core how a known flaw is abused, learned defensively. verify the patch level on your own systems only. patch, then re-check the version is fixed.">
+<div class="mod-top"><span class="mod-num">05</span><span class="mod-grp">Core</span></div>
+<h3>Exploits</h3><p class="mod-mean">How a known flaw is abused, learned defensively.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="exploits"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Verify the patch level on your own systems only.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Patch, then re-check the version is fixed.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="reverse shell" data-search="reverse shell core a compromised machine calling back out to an attacker. check your server&#x27;s outbound connections and logs. block unexpected outbound traffic; least-privilege accounts.">
+<div class="mod-top"><span class="mod-num">06</span><span class="mod-grp">Core</span></div>
+<h3>Reverse Shell</h3><p class="mod-mean">A compromised machine calling back out to an attacker.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="reverse shell"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your server&#x27;s outbound connections and logs.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Block unexpected outbound traffic; least-privilege accounts.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="privilege escalation" data-search="privilege escalation core a low account becoming admin. review who has admin on your own systems. least privilege, mfa, remove stale admin accounts.">
+<div class="mod-top"><span class="mod-num">07</span><span class="mod-grp">Core</span></div>
+<h3>Privilege Escalation</h3><p class="mod-mean">A low account becoming admin.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="privilege escalation"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Review who has admin on your own systems.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Least privilege, MFA, remove stale admin accounts.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="persistence" data-search="persistence core attacker keeping access after reboot. audit startup items, cron jobs and new accounts on your server. alert on new accounts/services; regular audits.">
+<div class="mod-top"><span class="mod-num">08</span><span class="mod-grp">Core</span></div>
+<h3>Persistence</h3><p class="mod-mean">Attacker keeping access after reboot.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="persistence"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Audit startup items, cron jobs and new accounts on your server.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Alert on new accounts/services; regular audits.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="lateral movement" data-search="lateral movement core moving from one machine to others inside a network. check network segmentation between your systems. segment networks; unique passwords per system.">
+<div class="mod-top"><span class="mod-num">09</span><span class="mod-grp">Core</span></div>
+<h3>Lateral Movement</h3><p class="mod-mean">Moving from one machine to others inside a network.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="lateral movement"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check network segmentation between your systems.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Segment networks; unique passwords per system.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="sql injection" data-search="sql injection web your input runs as a database query. review your own code for string-built queries. parameterized queries everywhere; least-privilege db user.">
+<div class="mod-top"><span class="mod-num">10</span><span class="mod-grp">Web</span></div>
+<h3>SQL Injection</h3><p class="mod-mean">Your input runs as a database query.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="sql injection"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Review your own code for string-built queries.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Parameterized queries everywhere; least-privilege DB user.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="xss" data-search="xss web their script runs inside your page. check your own pages escape user content on output. output encoding + content-security-policy.">
+<div class="mod-top"><span class="mod-num">11</span><span class="mod-grp">Web</span></div>
+<h3>XSS</h3><p class="mod-mean">Their script runs inside your page.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="xss"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own pages escape user content on output.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Output encoding + Content-Security-Policy.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="command injection" data-search="command injection web your input runs as a shell command. search your own code for shell calls with user input. avoid shell calls; allowlist arguments.">
+<div class="mod-top"><span class="mod-num">12</span><span class="mod-grp">Web</span></div>
+<h3>Command Injection</h3><p class="mod-mean">Your input runs as a shell command.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="command injection"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Search your own code for shell calls with user input.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Avoid shell calls; allowlist arguments.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="path traversal" data-search="path traversal web escaping the intended folder with ../ tricks. check your own file-download code resolves paths safely. canonicalize paths; serve files by id, not raw path.">
+<div class="mod-top"><span class="mod-num">13</span><span class="mod-grp">Web</span></div>
+<h3>Path Traversal</h3><p class="mod-mean">Escaping the intended folder with ../ tricks.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="path traversal"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own file-download code resolves paths safely.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Canonicalize paths; serve files by ID, not raw path.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="csrf" data-search="csrf web your browser sends their request. check your own forms carry anti-csrf tokens. samesite cookies + csrf tokens on state changes.">
+<div class="mod-top"><span class="mod-num">14</span><span class="mod-grp">Web</span></div>
+<h3>CSRF</h3><p class="mod-mean">Your browser sends their request.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="csrf"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own forms carry anti-CSRF tokens.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">SameSite cookies + CSRF tokens on state changes.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="session hijacking" data-search="session hijacking web stolen cookie = logged in as you. check your own cookies are httponly, secure, samesite. rotate session ids after login; short idle timeout.">
+<div class="mod-top"><span class="mod-num">15</span><span class="mod-grp">Web</span></div>
+<h3>Session Hijacking</h3><p class="mod-mean">Stolen cookie = logged in as you.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="session hijacking"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own cookies are HttpOnly, Secure, SameSite.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Rotate session IDs after login; short idle timeout.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Web" data-name="idor" data-search="idor web change id=7 to 8, see others&#x27; data. with two test accounts you own, confirm each sees only its data. check ownership on every object access, server-side.">
+<div class="mod-top"><span class="mod-num">16</span><span class="mod-grp">Web</span></div>
+<h3>IDOR</h3><p class="mod-mean">Change id=7 to 8, see others&#x27; data.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="idor"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">With two test accounts you own, confirm each sees only its data.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Check ownership on every object access, server-side.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="man-in-the-middle" data-search="man-in-the-middle network someone sits between you and the site. confirm your site forces https with valid certificates. hsts; never ignore certificate warnings.">
+<div class="mod-top"><span class="mod-num">17</span><span class="mod-grp">Network</span></div>
+<h3>Man-in-the-Middle</h3><p class="mod-mean">Someone sits between you and the site.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="man-in-the-middle"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Confirm your site forces HTTPS with valid certificates.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">HSTS; never ignore certificate warnings.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="evil twin wi-fi" data-search="evil twin wi-fi network a fake hotspot with a real name. check which network your devices auto-join. forget open networks; use vpn on public wi-fi.">
+<div class="mod-top"><span class="mod-num">18</span><span class="mod-grp">Network</span></div>
+<h3>Evil Twin Wi-Fi</h3><p class="mod-mean">A fake hotspot with a real name.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="evil twin wi-fi"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check which network your devices auto-join.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Forget open networks; use VPN on public Wi-Fi.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="dns spoofing" data-search="dns spoofing network right address, wrong server. verify your domain&#x27;s dns records match your settings. dnssec where supported; lock registrar account with mfa.">
+<div class="mod-top"><span class="mod-num">19</span><span class="mod-grp">Network</span></div>
+<h3>DNS Spoofing</h3><p class="mod-mean">Right address, wrong server.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="dns spoofing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Verify your domain&#x27;s DNS records match your settings.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">DNSSEC where supported; lock registrar account with MFA.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="ddos" data-search="ddos network millions of requests take a site down. check your host/cdn rate-limit and caching settings. cdn + rate limiting + upstream ddos protection.">
+<div class="mod-top"><span class="mod-num">20</span><span class="mod-grp">Network</span></div>
+<h3>DDoS</h3><p class="mod-mean">Millions of requests take a site down.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="ddos"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your host/CDN rate-limit and caching settings.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">CDN + rate limiting + upstream DDoS protection.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="arp spoofing" data-search="arp spoofing network a device pretends to be your router. on your own lan, watch for duplicate gateway macs. dynamic arp inspection on managed switches.">
+<div class="mod-top"><span class="mod-num">21</span><span class="mod-grp">Network</span></div>
+<h3>ARP Spoofing</h3><p class="mod-mean">A device pretends to be your router.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="arp spoofing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">On your own LAN, watch for duplicate gateway MACs.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Dynamic ARP inspection on managed switches.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="packet sniffing" data-search="packet sniffing network reads traffic that is not encrypted. check your own services never send plain http/ftp. encrypt everything: https, ssh, sftp.">
+<div class="mod-top"><span class="mod-num">22</span><span class="mod-grp">Network</span></div>
+<h3>Packet Sniffing</h3><p class="mod-mean">Reads traffic that is not encrypted.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="packet sniffing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own services never send plain HTTP/FTP.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Encrypt everything: HTTPS, SSH, SFTP.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="phishing" data-search="phishing people fake email, real-looking link. train your team with examples; check spf/dkim/dmarc on your domain. dmarc enforcement; report-phish button; mfa.">
+<div class="mod-top"><span class="mod-num">23</span><span class="mod-grp">People</span></div>
+<h3>Phishing</h3><p class="mod-mean">Fake email, real-looking link.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="phishing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Train your team with examples; check SPF/DKIM/DMARC on your domain.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">DMARC enforcement; report-phish button; MFA.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="spear phishing" data-search="spear phishing people a phishing email written just for you. review what personal detail about staff is public. verify unusual requests by a second channel.">
+<div class="mod-top"><span class="mod-num">24</span><span class="mod-grp">People</span></div>
+<h3>Spear Phishing</h3><p class="mod-mean">A phishing email written just for you.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="spear phishing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Review what personal detail about staff is public.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Verify unusual requests by a second channel.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="smishing" data-search="smishing people the same trick by text message. check staff know banks never ask codes by sms. never share otps; verify sender numbers.">
+<div class="mod-top"><span class="mod-num">25</span><span class="mod-grp">People</span></div>
+<h3>Smishing</h3><p class="mod-mean">The same trick by text message.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="smishing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check staff know banks never ask codes by SMS.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Never share OTPs; verify sender numbers.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="pretexting" data-search="pretexting people a fake story: &#x27;hi, this is it support&#x27;. test your own helpdesk identity-check process. callback verification before password resets.">
+<div class="mod-top"><span class="mod-num">26</span><span class="mod-grp">People</span></div>
+<h3>Pretexting</h3><p class="mod-mean">A fake story: &#x27;hi, this is IT support&#x27;.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="pretexting"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Test your own helpdesk identity-check process.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Callback verification before password resets.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="baiting" data-search="baiting people an infected usb left in the lobby. check autorun is disabled on your machines. block unknown usb storage; endpoint protection.">
+<div class="mod-top"><span class="mod-num">27</span><span class="mod-grp">People</span></div>
+<h3>Baiting</h3><p class="mod-mean">An infected USB left in the lobby.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="baiting"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check autorun is disabled on your machines.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Block unknown USB storage; endpoint protection.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="People" data-name="tailgating" data-search="tailgating people walks in right behind you. review door/badge practice at your office. one badge, one person; challenge politely.">
+<div class="mod-top"><span class="mod-num">28</span><span class="mod-grp">People</span></div>
+<h3>Tailgating</h3><p class="mod-mean">Walks in right behind you.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="tailgating"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Review door/badge practice at your office.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">One badge, one person; challenge politely.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Malware" data-name="ransomware" data-search="ransomware malware encrypts your files, demands payment. test restoring one file from your own backup. offline/immutable backups, tested restores.">
+<div class="mod-top"><span class="mod-num">29</span><span class="mod-grp">Malware</span></div>
+<h3>Ransomware</h3><p class="mod-mean">Encrypts your files, demands payment.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="ransomware"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Test restoring one file from your own backup.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Offline/immutable backups, tested restores.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Malware" data-name="trojan" data-search="trojan malware useful-looking app, hidden payload. check software sources on your machines. install only from official sources; verify signatures.">
+<div class="mod-top"><span class="mod-num">30</span><span class="mod-grp">Malware</span></div>
+<h3>Trojan</h3><p class="mod-mean">Useful-looking app, hidden payload.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="trojan"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check software sources on your machines.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Install only from official sources; verify signatures.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Malware" data-name="keylogger" data-search="keylogger malware records every key you press. review startup programs on your own pc. mfa so a stolen password alone is useless.">
+<div class="mod-top"><span class="mod-num">31</span><span class="mod-grp">Malware</span></div>
+<h3>Keylogger</h3><p class="mod-mean">Records every key you press.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="keylogger"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Review startup programs on your own PC.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">MFA so a stolen password alone is useless.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Passwords" data-name="hashing" data-search="hashing passwords one-way scrambling so passwords aren&#x27;t stored plain. check your own app uses bcrypt/argon2, never md5/plain. modern password hashing + unique salts.">
+<div class="mod-top"><span class="mod-num">32</span><span class="mod-grp">Passwords</span></div>
+<h3>Hashing</h3><p class="mod-mean">One-way scrambling so passwords aren&#x27;t stored plain.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="hashing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own app uses bcrypt/argon2, never MD5/plain.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Modern password hashing + unique salts.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Passwords" data-name="cracking" data-search="cracking passwords guessing passwords from leaked hashes. check your password policy length minimum. long passphrases; breached-password screening.">
+<div class="mod-top"><span class="mod-num">33</span><span class="mod-grp">Passwords</span></div>
+<h3>Cracking</h3><p class="mod-mean">Guessing passwords from leaked hashes.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="cracking"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your password policy length minimum.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Long passphrases; breached-password screening.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Passwords" data-name="brute force" data-search="brute force passwords tries every combination until one works. check your login has rate limiting/lockout. rate limit + mfa + lockout alerts.">
+<div class="mod-top"><span class="mod-num">34</span><span class="mod-grp">Passwords</span></div>
+<h3>Brute Force</h3><p class="mod-mean">Tries every combination until one works.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="brute force"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your login has rate limiting/lockout.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Rate limit + MFA + lockout alerts.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Passwords" data-name="credential stuffing" data-search="credential stuffing passwords leaked passwords tried on other sites. check users are warned to use unique passwords. unique passwords via manager; mfa.">
+<div class="mod-top"><span class="mod-num">35</span><span class="mod-grp">Passwords</span></div>
+<h3>Credential Stuffing</h3><p class="mod-mean">Leaked passwords tried on other sites.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="credential stuffing"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check users are warned to use unique passwords.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Unique passwords via manager; MFA.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Passwords" data-name="password spraying" data-search="password spraying passwords one common password, many accounts. check logs for many failed logins across accounts. block common passwords; alert on spray patterns.">
+<div class="mod-top"><span class="mod-num">36</span><span class="mod-grp">Passwords</span></div>
+<h3>Password Spraying</h3><p class="mod-mean">One common password, many accounts.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="password spraying"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check logs for many failed logins across accounts.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Block common passwords; alert on spray patterns.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Network" data-name="mitm" data-search="mitm network interception between user and server (see man-in-the-middle). same https checks as man-in-the-middle. hsts + certificate pinning where suitable.">
+<div class="mod-top"><span class="mod-num">37</span><span class="mod-grp">Network</span></div>
+<h3>MITM</h3><p class="mod-mean">Interception between user and server (see Man-in-the-Middle).</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="mitm"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Same HTTPS checks as Man-in-the-Middle.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">HSTS + certificate pinning where suitable.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="encryption" data-search="encryption core scrambling data so only key-holders can read it. check your own data is encrypted in transit and at rest. tls 1.2+, encrypted disks/backups, managed keys.">
+<div class="mod-top"><span class="mod-num">38</span><span class="mod-grp">Core</span></div>
+<h3>Encryption</h3><p class="mod-mean">Scrambling data so only key-holders can read it.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="encryption"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check your own data is encrypted in transit and at rest.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">TLS 1.2+, encrypted disks/backups, managed keys.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Malware" data-name="malware" data-search="malware malware any software built to harm or spy. check endpoint protection is on and updated. patching, least privilege, application allowlisting.">
+<div class="mod-top"><span class="mod-num">39</span><span class="mod-grp">Malware</span></div>
+<h3>Malware</h3><p class="mod-mean">Any software built to harm or spy.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="malware"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Check endpoint protection is on and updated.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Patching, least privilege, application allowlisting.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+<article class="mod-card" data-group="Core" data-name="detection" data-search="detection core noticing an attack early from logs and alerts. confirm your own logs are kept and reviewed. central logging, alerts on login anomalies.">
+<div class="mod-top"><span class="mod-num">40</span><span class="mod-grp">Core</span></div>
+<h3>Detection</h3><p class="mod-mean">Noticing an attack early from logs and alerts.</p>
+<label class="check"><input type="checkbox" class="mod-done" data-module="detection"> Safe check done</label>
+<p><b>Authorized check:</b> <span class="mod-check">Confirm your own logs are kept and reviewed.</span></p>
+<p><b>Fix:</b> <span class="mod-fix">Central logging, alerts on login anomalies.</span></p>
+<button type="button" class="btn small mod-report">Copy bug-report template</button></article>
+</div></section>
 <section id="hunter"><h2>11 · Bug Hunter Power — checklist + pro report</h2><div class="grid2">
 <div class="card"><label>Bug category<select id="huntCat"></select></label>
 <label>Target (must pass scope gate)<input id="huntTarget" placeholder="app.example.com"></label>
@@ -112,4 +402,4 @@
 <div class="card"><h3>Cloudflare · Dodo</h3><p>Documented, not connected: no form/storage need for Cloudflare yet, no paid tier for Dodo yet. Secrets, if ever added, live only in server environment variables.</p><p><a class="btn small" href="docs/backend-stack.md">Backend stack doc</a></p></div>
 </div></section>
 </main><footer>ScopeGuard Power · Dipesh Karki, Nepal · Authorized testing only · Nuclei by ProjectDiscovery (MIT), independent tool</footer>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js"></script><script src="modules.js" defer></script></body></html>
